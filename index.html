@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="el">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Σύστημα Ενοικίασης Αυτοκινήτων</title>
+    <!-- Φορτώνουμε το Bootstrap για έτοιμο σχεδιασμό -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+
+    <!-- Κεντρικό Μενού (Navbar) -->
+    <nav class="navbar navbar-dark bg-dark mb-4">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1">RentACar Admin</span>
+        </div>
+    </nav>
+
+    <!-- Όλο το περιεχόμενο μπαίνει σε ένα container για κεντράρισμα -->
+    <div class="container">
+
+        <!-- Κεντρικό Ταμπλό: Λειτουργίες & Ημερολόγιο -->
+        <div class="row mb-4 align-items-center mt-4">
+
+            <!-- Αριστερή Στήλη: Βασικά Κουμπιά (Σκούρα) -->
+            <div class="col-md-7">
+                <!-- Τεράστιο κεντρικό κουμπί -->
+                <button id="new_contract_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-4 mb-3 fs-4 fw-bold"
+                    data-bs-toggle="modal" data-bs-target="#contractModal">
+                    + Δημιουργία Νέου Συμβολαίου
+                </button>
+
+                <!-- Δύο μικρότερα κουμπιά δίπλα-δίπλα -->
+                <div class="d-flex gap-3">
+                    <button id="return_car_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-3 fw-bold">
+                        Επιστροφή Οχήματος
+                    </button>
+                    <button id="available_cars_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-3 fw-bold">
+                        Διαθέσιμα Οχήματα
+                    </button>
+                </div>
+            </div>
+
+            <!-- Δεξιά Στήλη: Ημερολόγιο -->
+            <div class="col-md-5">
+                <div class="card shadow border-0 bg-dark text-white rounded-4 h-100">
+                    <div class="card-body text-center py-4 d-flex flex-column justify-content-center">
+                        <h5 class="text-uppercase text-secondary mb-3">Ελεγχος Κρατησεων</h5>
+
+                        <!-- Πεδίο Επιλογής Ημερομηνίας -->
+                        <input type="date" id="scheduleDate"
+                            class="form-control form-control-lg mb-4 text-center fw-bold shadow-none"
+                            style="cursor: pointer;">
+
+                        <!-- Κουμπί Εμφάνισης (Ανοίγει το Collapse του πίνακα) -->
+                        <button id="showScheduleBtn"
+                            class="btn btn-outline-light btn-lg w-100 fw-bold rounded-pill shadow-sm"
+                            data-bs-toggle="collapse" data-bs-target="#scheduleCollapse">
+                             Άνοιγμα Προγράμματος
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div> <!-- Τέλος Γραμμής (Row) -->
+
+        <!-- Το Αναδιπλούμενο Πλαίσιο (Collapse) με τον πίνακα -->
+        <div class="collapse" id="scheduleCollapse">
+            <div class="card card-body shadow-sm mb-5 border-0 rounded-4">
+                <h4 class="mb-3" id="scheduleTitle">Πρόγραμμα Ημέρας</h4>
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover align-middle">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Πελάτης</th>
+                                <th>Αυτοκίνητο</th>
+                                <th>Πινακίδα</th>
+                                <th>Ενέργεια</th>
+                                <th>Ώρα</th>
+                            </tr>
+                        </thead>
+                        <tbody id="scheduleTableBody">
+                            <!-- Εικονικά Δεδομένα για να βλέπεις πώς φαίνεται -->
+                            <tr>
+                                <td>Γιώργος Παπαδόπουλος</td>
+                                <td>Toyota Yaris</td>
+                                <td>ZXY-1234</td>
+                                <td><span class="badge bg-primary">Παραλαβή</span></td>
+                                <td>10:30 πμ</td>
+                            </tr>
+                            <tr>
+                                <td>Μαρία Αντωνίου</td>
+                                <td>Nissan Qashqai</td>
+                                <td>IBH-5678</td>
+                                <td><span class="badge bg-success">Επιστροφή</span></td>
+                                <td>14:00 μμ</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div> <!-- Τέλος Container -->
+
+    <!-- Αναδυόμενο Παράθυρο (Modal) - ΠΛΗΡΕΣ ΣΥΜΒΟΛΑΙΟ -->
+    <div class="modal fade" id="contractModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1"
+        aria-hidden="true">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title"> Μισθωτήριο Συμβόλαιο (Rental Agreement)</h5>
+                </div>
+
+                <div class="modal-body p-4 bg-light">
+                    <form>
+                        <div class="row">
+                            <!-- ΑΡΙΣΤΕΡΗ ΣΤΗΛΗ: Στοιχεία Πελάτη & Έγγραφα -->
+                            <div class="col-md-6 border-end pe-4">
+                                <h6 class="text-secondary border-bottom pb-2 mb-3">1. Στοιχεία Ενοικιαστή</h6>
+                                <div class="mb-2">
+                                    <label class="form-label text-muted small mb-0">Ονοματεπώνυμο</label>
+                                    <input type="text" class="form-control" placeholder="Ονοματεπώνυμο">
+                                </div>
+                                <div class="row mb-2">
+                                    <div class="col-6">
+                                        <label class="form-label text-muted small mb-0">Τηλέφωνο</label>
+                                        <input type="tel" class="form-control" placeholder="Τηλέφωνο">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label text-muted small mb-0">Διεύθυνση</label>
+                                        <input type="text" class="form-control" placeholder="Οδός, ΤΚ">
+                                    </div>
+                                </div>
+
+                                <h6 class="text-secondary border-bottom pb-2 mt-4 mb-3">2. Έγγραφα Οδήγησης</h6>
+                                <div class="row mb-2">
+                                    <div class="col-6">
+                                        <label class="form-label text-muted small mb-0">Αρ. Διπλώματος</label>
+                                        <input type="text" class="form-control" placeholder="Αρ. Διπλώματος">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label text-muted small mb-0">Χώρα Έκδοσης</label>
+                                        <input type="text" class="form-control" placeholder="Χώρα">
+                                    </div>
+                                </div>
+                                <div class="row mb-2">
+                                    <div class="col-6">
+                                        <label class="form-label text-muted small mb-0">Αρ. Διαβατηρίου /
+                                            Ταυτότητας</label>
+                                        <input type="text" class="form-control" placeholder="Αριθμός">
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label text-muted small mb-0">Ημερομηνία Γέννησης</label>
+                                        <input type="date" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- ΔΕΞΙΑ ΣΤΗΛΗ: Όχημα, Ημερομηνίες & Χρεώσεις -->
+                            <div class="col-md-6 ps-4">
+                                <h6 class="text-secondary border-bottom pb-2 mb-3">3. Όχημα & Τοποθεσία</h6>
+
+                                <label class="form-label text-muted small mb-0">Επιλογή Αυτοκινήτου</label>
+
+                                <!-- Προσαρμοσμένο Dropdown αντί για απλό Select -->
+                                <div class="dropdown">
+                                    <button
+                                        class="btn btn-white border w-100 text-start d-flex justify-content-between align-items-center bg-white"
+                                        type="button" data-bs-toggle="dropdown" aria-expanded="false"
+                                        id="carDropdownBtn">
+                                        <span id="selectedCarText" class="text-muted">Επιλογή από διαθέσιμα...</span>
+                                        <span class="dropdown-toggle"></span> <!-- Το βελάκι -->
+                                    </button>
+
+                                    <div class="dropdown-menu w-100 p-2 shadow-sm">
+                                        <!-- Μπάρα Αναζήτησης μέσα στο Dropdown -->
+                                        <input type="text" class="form-control mb-2" id="carSearchInput"
+                                            placeholder="🔍 Αναζήτηση Μοντέλου ή Πινακίδας...">
+
+                                        <!-- Λίστα Αυτοκινήτων -->
+                                        <ul class="list-unstyled mb-0" id="carList"
+                                            style="max-height: 200px; overflow-y: auto;">
+                                            <li>
+                                                <a class="dropdown-item d-flex align-items-center py-2 car-option"
+                                                    href="#" data-value="1" data-name="Fiat 500 Cabrio (HFX 51500)">
+                                                    <img src="https://via.placeholder.com/50x30/ffcccb/000000?text=Fiat"
+                                                        class="me-3 rounded border" alt="Fiat">
+                                                    Fiat 500 Cabrio <strong class="ms-2">HFX 51500</strong>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item d-flex align-items-center py-2 car-option"
+                                                    href="#" data-value="2" data-name="Toyota Yaris (ZXY-1234)">
+                                                    <img src="https://via.placeholder.com/50x30/add8e6/000000?text=Toyota"
+                                                        class="me-3 rounded border" alt="Toyota">
+                                                    Toyota Yaris <strong class="ms-2">ZXY-1234</strong>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item d-flex align-items-center py-2 car-option"
+                                                    href="#" data-value="3" data-name="Nissan Qashqai (IBH-5678)">
+                                                    <img src="https://via.placeholder.com/50x30/d3d3d3/000000?text=Nissan"
+                                                        class="me-3 rounded border" alt="Nissan">
+                                                    Nissan Qashqai <strong class="ms-2">IBH-5678</strong>
+                                                </a>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row mb-2">
+                            <div class="col-6">
+                                <label class="form-label text-muted small mb-0">Τοποθεσία Παραλαβής</label>
+                                <input type="text" class="form-control" placeholder="Σταθμός Παραλαβής">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label text-muted small mb-0">Τοποθεσία Επιστροφής</label>
+                                <input type="text" class="form-control" placeholder="Σταθμός Επιστροφής">
+                            </div>
+                        </div>
+                        <div class="row mb-2">
+                            <div class="col-6">
+                                <label class="form-label text-muted small mb-0">Ημερομηνία / Ώρα Έναρξης</label>
+                                <input type="datetime-local" class="form-control">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label text-muted small mb-0">Ημερομηνία / Ώρα Λήξης</label>
+                                <input type="datetime-local" class="form-control">
+                            </div>
+                        </div>
+
+                        <h6 class="text-secondary border-bottom pb-2 mt-4 mb-3">4. Οικονομικά & Ασφάλεια</h6>
+                        <div class="row mb-2">
+                            <div class="col-4">
+                                <label class="form-label text-muted small mb-0">Συνολικό Ποσό (€)</label>
+                                <input type="number" class="form-control fw-bold text-success" placeholder="Ποσό">
+                            </div>
+                            <div class="col-4">
+                                <label class="form-label text-muted small mb-0">Εγγύηση (€)</label>
+                                <input type="number" class="form-control fw-bold text-danger" placeholder="Ποσό">
+                            </div>
+                            <!-- ΝΕΟ ΠΕΔΙΟ: Τρόπος Πληρωμής -->
+                            <div class="col-4">
+                                <label class="form-label text-muted small mb-0">Τρόπος Πληρωμής</label>
+                                <select class="form-select bg-white">
+                                    <option selected>Μετρητά</option>
+                                    <option>Πιστωτική Κάρτα</option>
+                                    <option>Χρεωστική Κάρτα</option>
+                                    <option>Προπληρωμή (Web)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row mt-3">
+                            <div class="col-12">
+                                <label class="form-label text-muted small mb-0">Επίπεδο Ασφάλειας</label>
+                                <!-- Προσθέσαμε ID εδώ για να το "πιάνει" η JavaScript -->
+                                <select class="form-select mb-2" id="insuranceType">
+                                    <option value="basic" selected>Basic (CDW)</option>
+                                    <option value="full">Full (SCDW) - Πλήρης Απαλλαγή</option>
+                                    <option value="vip">VIP Premium - Μηδενική Εγγύηση</option>
+                                </select>
+                                <!-- ΝΕΟ: Επεξήγηση Ασφάλειας για τον Πελάτη -->
+                                <div class="alert alert-warning py-2 mb-0" style="font-size: 0.85rem;"
+                                    id="insuranceDescription">
+                                    <strong>Basic (CDW):</strong> Περιλαμβάνει μικτή ασφάλεια με ποσό απαλλαγής ιδίων
+                                    ζημιών (ανάλογα με το όχημα). Δεν καλύπτει ελαστικά, κρύσταλλα και το κάτω μέρος του
+                                    αυτοκινήτου.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-3">
+                            <label class="form-label text-muted small mb-0">Ειδικοί Όροι / Σημειώσεις</label>
+                            <textarea class="form-control" rows="1" placeholder="Σημειώσεις..."></textarea>
+                        </div>
+                </div>
+            </div>
+            </form>
+        </div>
+
+        <div class="modal-footer bg-white border-top">
+            <button type="button" class="btn btn-outline-dark btn-lg px-4" data-bs-dismiss="modal">Ακύρωση</button>
+            <button type="button" class="btn btn-dark btn-lg px-5 shadow-sm"> Αποθήκευση Συμβολαίου</button>
+        </div>
+
+    </div>
+    </div>
+    </div>
+    <!-- Συνδέουμε το Bootstrap JS (για να δουλεύει το collapse) και μετά το app.js -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script
+        src="[https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js](https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js)"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
