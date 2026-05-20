@@ -1,24 +1,71 @@
-// This file wires up the UI behavior for:
-// - insurance selection (shows a description + styling)
-// - daily schedule lookup (calls the PHP API and renders the table)
-// - defaulting the date picker to today
+/* I set default values and keep shared UI state here. */
 
+// --- 1. I initialize global variables & defaults ---
+const dateInput = document.getElementById('scheduleDate');
+if (dateInput) {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    dateInput.value = `${year}-${month}-${day}`;
+}
+
+/* I store the selected car so I can reuse it for save + PDF. */
+let selectedCarModel = "";
+let selectedCarPlate = "";
+
+// --- 2. I setup the signature pad (canvas) ---
+const canvas = document.getElementById('signatureCanvas');
+let signaturePad = null;
+
+if (canvas) {
+    /* I resize the canvas so drawing looks sharp on HiDPI screens. */
+    function resizeCanvas() {
+        const ratio =  Math.max(window.devicePixelRatio || 1, 1);
+        canvas.width = canvas.offsetWidth * ratio;
+        canvas.height = canvas.offsetHeight * ratio;
+        canvas.getContext("2d").scale(ratio, ratio);
+    }
+
+    const contractModal = document.getElementById('contractModal');
+    if (contractModal) {
+        /* I initialize the pad when the modal is shown (so sizes are correct). */
+        contractModal.addEventListener('shown.bs.modal', function () {
+            resizeCanvas();
+            if (!signaturePad) {
+                signaturePad = new SignaturePad(canvas, {
+                    backgroundColor: 'rgba(255, 255, 255, 0)',
+                    penColor: 'rgb(0, 0, 100)'
+                });
+            }
+        });
+    }
+
+    const clearBtn = document.getElementById('clearSignatureBtn');
+    if (clearBtn) {
+        /* I clear the signature when the user presses the button. */
+        clearBtn.addEventListener('click', function() {
+            if (signaturePad) {
+                signaturePad.clear();
+            }
+        });
+    }
+}
+
+// --- 3. I update the insurance description based on the dropdown ---
 const insSelect = document.getElementById('insuranceType');
 const insDesc = document.getElementById('insuranceDescription');
 
-// When I change the insurance dropdown, I update the explanatory text and the alert style.
 if (insSelect && insDesc) {
+    /* I show a helpful explanation in the UI for each insurance tier. */
     insSelect.addEventListener('change', function() {
         let selectedValue = insSelect.value;
-        // Basic insurance
         if (selectedValue === 'basic') {
             insDesc.innerHTML = '<strong>Basic (CDW):</strong> Μικτή με απαλλαγή. Δεν καλύπτει ελαστικά/κρύσταλλα.';
             insDesc.className = 'alert alert-warning py-2 mb-0';
-        // Full insurance
         } else if (selectedValue === 'full') {
             insDesc.innerHTML = '<strong>Full (SCDW):</strong> Πλήρης απαλλαγή. Δεν καλύπτει ζημιές εκτός δρόμου.';
             insDesc.className = 'alert alert-primary py-2 mb-0';
-        // VIP insurance
         } else if (selectedValue === 'vip') {
             insDesc.innerHTML = '<strong>VIP Premium:</strong> Μηδενική εγγύηση. Καλύπτει τα πάντα + Οδική βοήθεια.';
             insDesc.className = 'alert alert-success py-2 mb-0';
@@ -26,34 +73,27 @@ if (insSelect && insDesc) {
     });
 }
 
-// When I click “Open schedule”, I fetch the schedule for the selected date and render it.
+// --- 4. I fetch and render the daily schedule table ---
 const showScheduleBtn = document.getElementById('showScheduleBtn');
 if (showScheduleBtn) {
+    /* I load the selected day's actions (pickups/returns) from the server. */
     showScheduleBtn.addEventListener('click', function() {
-        const dateInput = document.getElementById('scheduleDate');
-        const selectedDate = dateInput.value;
+        const selectedDate = document.getElementById('scheduleDate').value;
         const formattedDate = new Date(selectedDate).toLocaleDateString('el-GR');
         document.getElementById('scheduleTitle').innerText = `Πρόγραμμα για: ${formattedDate}`;
 
-        // I call the backend endpoint with ?date=YYYY-MM-DD.
-        const backendURL = `api/get_schedule.php?date=${selectedDate}`;
-        fetch(backendURL)
-            .then(function(response) {
-                return response.json();
-            })
-            .then(function(data) {
+        fetch(`api/get_schedule.php?date=${selectedDate}`)
+            .then(response => response.json())
+            .then(data => {
                 const tableBody = document.getElementById('scheduleTableBody');
-
-                // I clear old rows and then fill the table with the new results.
                 tableBody.innerHTML = '';
                 if (data.length === 0) {
                     tableBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">Κανένα ραντεβού για αυτή την ημερομηνία.</td></tr>';
                     return;
                 }
-                data.forEach(function(item) {
-                    // I color the badge based on action type (pickup vs return).
+                data.forEach(item => {
                     let badgeColor = item.actionType === 'Παραλαβή' ? 'primary' : 'success';
-                    let rowHtml = `
+                    tableBody.innerHTML += `
                         <tr>
                             <td class="fw-bold">${item.customerName}</td>
                             <td>${item.carModel}</td>
@@ -62,134 +102,89 @@ if (showScheduleBtn) {
                             <td>${item.time}</td>
                         </tr>
                     `;
-                    tableBody.innerHTML += rowHtml;
                 });
             })
-            .catch(function(error) {
-                // If the request fails, I log it and show a friendly error row.
-                console.error('Υπήρξε πρόβλημα με τη λήψη των δεδομένων:', error);
-                document.getElementById('scheduleTableBody').innerHTML = '<tr><td colspan="5" class="text-center text-danger">Σφάλμα φόρτωσης δεδομένων.</td></tr>';
+            .catch(error => {
+                console.error('Σφάλμα λήψης:', error);
+                document.getElementById('scheduleTableBody').innerHTML = '<tr><td colspan="5" class="text-center text-danger">Σφάλμα φόρτωσης.</td></tr>';
             });
     });
 }
 
-// I prefill the date picker with today's date (YYYY-MM-DD).
-const dateInput = document.getElementById('scheduleDate');
-if (dateInput) {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    const todayFormatted = `${year}-${month}-${day}`;
-    dateInput.value = todayFormatted;
-}
-
-// Global variables for car selection
-let selectedCarModel = "";
-let selectedCarPlate = "";
+// --- 5. I handle car selection from the dropdown list ---
 const carList = document.getElementById('carList');
-
 if (carList) {
+    /* I read data-* attributes so I can save + print the selected vehicle. */
     carList.addEventListener('click', function(e) {
-        // Find the closest element with the class 'car-option' that was clicked
         const option = e.target.closest('.car-option');  
-        // If a valid car option was clicked
         if (option) {
-            e.preventDefault(); // Stop the page from jumping
-            // Extract data
+            e.preventDefault(); 
             selectedCarModel = option.getAttribute('data-model');
             selectedCarPlate = option.getAttribute('data-plate');
-            // Update the button text visually
             document.getElementById('selectedCarText').innerHTML = `${selectedCarModel} (<b>${selectedCarPlate}</b>)`;
         }
     });
 }
 
-// Helper function to send a single event (Pickup or Return) to the database
-function saveEventToDatabase(eventData) {
-    return fetch('api/add_schedule.php', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(eventData)
-    }).then(function(response) {
-        if (!response.ok) {
-            throw new Error("HTTP Error: " + response.status);
-        }
-        return response.text(); 
-    }).then(function(text) {
-        return JSON.parse(text); 
-    });
-}
-
-
-
-// Auto jump from date to time 
+// --- 6. I improve UX by jumping from Date -> Time inputs ---
 const pDateInput = document.getElementById('pickupDate');
 const pTimeInput = document.getElementById('pickupTime');
 const rDateInput = document.getElementById('returnDate');
 const rTimeInput = document.getElementById('returnTime');
 
-if (pDateInput && pTimeInput){// if the boxes exist
+if (pDateInput && pTimeInput){
     pDateInput.addEventListener('change',function(){
-        this.blur()// closes the date dialog
+        this.blur();
         pTimeInput.focus();
-        try{
-            pTimeInput.showPicker();
-        } catch (error) {
-            console.log("Browser doesn't support auto-opening the time menu.");
-        }
+        try{ pTimeInput.showPicker(); } catch (e) {}
     });
 }
-// same for return date and time 
+
 if (rDateInput && rTimeInput) {
     rDateInput.addEventListener('change', function() {
         this.blur(); 
         rTimeInput.focus(); 
-        try {
-            rTimeInput.showPicker();
-        } catch (error) {
-            console.log("Browser doesn't support auto-opening the time menu.");
-        }
+        try { rTimeInput.showPicker(); } catch (e) {}
     });
 }
-// same for the main calendar 
+
 const scheduleInput = document.getElementById('scheduleDate');
 if (scheduleInput) {
-    scheduleInput.addEventListener('change', function() {
-        this.blur();
+    /* I blur the date field so mobile keyboards/pickers close cleanly. */
+    scheduleInput.addEventListener('change', function() { this.blur(); });
+}
+
+// --- 7. I save pickup/return actions to the database ---
+/* I send one schedule event to the backend and return the JSON response. */
+function saveEventToDatabase(eventData) {
+    return fetch('api/add_schedule.php', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(eventData)
+    }).then(res => {
+        if (!res.ok) throw new Error("HTTP Error: " + res.status);
+        return res.json(); 
     });
 }
-// Handle the Save Contract Button click
-const saveContractBtn = document.getElementById('saveContractBtn');
 
+const saveContractBtn = document.getElementById('saveContractBtn');
 if (saveContractBtn) {
+    /* I validate fields, then create 2 events (pickup + return) and save both. */
     saveContractBtn.addEventListener('click', function(event) {
-        // PREVENT default form submission behavior (which causes a page reload)
         event.preventDefault(); 
         
         try {
-            // 1. Collect elements
-            const nameElement = document.getElementById('customerName');
-            const pickupElement = document.getElementById('pickupDateTime');
-            const returnElement = document.getElementById('returnDateTime'); // ΝΕΟ ΠΕΔΙΟ
-            const formElement = document.getElementById('contractForm');
-
-            // 2. Collect values
-            const customerName = nameElement ? nameElement.value : "";
-            const pickupDateTime = pickupElement ? pickupElement.value : "";
-            const returnDateTime = returnElement ? returnElement.value : "";
+            const customerName = document.getElementById('customerName').value;
+            const pDate = document.getElementById('pickupDate').value;
+            const pTime = document.getElementById('pickupTime').value;
+            const rDate = document.getElementById('returnDate').value; 
+            const rTime = document.getElementById('returnTime').value;
             
-            // Check for empty values and alert the user
-            if (!customerName || !selectedCarModel || !pickupDateTime || !returnDateTime) {
-                alert('Please fill in the Customer Name, select a Car, and set BOTH Date/Times (Pickup and Return).');
+            if (!customerName || !selectedCarModel || !pDate || !pTime || !rDate || !rTime) {
+                alert('Παρακαλώ συμπληρώστε Όνομα, Όχημα και Ημ/Ώρες Παραλαβής & Επιστροφής.');
                 return;
             }
             
-            // Format the data
-            const [pDate, pTime] = pickupDateTime.split('T');
-            const [rDate, rTime] = returnDateTime.split('T');
-            
-            // Create the JSON objects for both events
             const pickupData = {
                 customerName: customerName,
                 carModel: selectedCarModel,
@@ -208,82 +203,63 @@ if (saveContractBtn) {
                 actionTime: rTime
             };
             
-            // Send BOTH requests at the same time
             Promise.all([
                 saveEventToDatabase(pickupData),
                 saveEventToDatabase(returnData)
             ])
-            .then(function(results) {
-                const pickupResult = results[0];
-                const returnResult = results[1];
-
-                if (pickupResult.status === 'success' && returnResult.status === 'success') {
-                    // Close the Bootstrap modal dynamically
+            .then(results => {
+                if (results[0].status === 'success' && results[1].status === 'success') {
+                    /* I close/reset the modal and refresh the schedule view. */
                     const modalElement = document.getElementById('contractModal');
                     const modalInstance = bootstrap.Modal.getInstance(modalElement);
-                    if(modalInstance) {
-                        modalInstance.hide();
-                    } else {
-                         const newModalInstance = new bootstrap.Modal(modalElement);
-                         newModalInstance.hide();
-                         document.querySelector('.modal-backdrop')?.remove();
-                         document.body.classList.remove('modal-open');
-                         document.body.style.removeProperty('padding-right');
-                         document.body.style.removeProperty('overflow');
-                    }
-
-                    // Clear the form fields explicitly so it's fresh next time
-                    if(formElement) formElement.reset();
+                    if(modalInstance) modalInstance.hide();
+                    
+                    document.getElementById('contractForm').reset();
+                    if (signaturePad) signaturePad.clear();
+                    
                     document.getElementById('selectedCarText').innerHTML = "Επιλογή από διαθέσιμα...";
-                    selectedCarModel = "";
-                    selectedCarPlate = "";
+                    selectedCarModel = ""; selectedCarPlate = "";
 
-                    // Programmatically click the refresh schedule button to update the table
                     const scheduleBtn = document.getElementById('showScheduleBtn');
                     if (scheduleBtn) scheduleBtn.click();
-                    
                 } else {
-                    alert('Σφάλμα: Υπήρξε πρόβλημα με την αποθήκευση μιας από τις δύο ενέργειες.');
+                    alert('Σφάλμα: Πρόβλημα με την αποθήκευση στη βάση.');
                 }
             })
-            .catch(function(error) {
-                alert("Σφάλμα σύνδεσης. Δες την κονσόλα (F12) για λεπτομέρειες.");
-                console.error('Connection error:', error);
-            });
+            .catch(error => alert("Σφάλμα σύνδεσης με τον Server."));
         } catch (err) {
-            console.error("JavaScript Error: ", err);
+            console.error("Σφάλμα: ", err);
         }
     });
 }
 
+// --- 8. I generate and download the contract PDF ---
 const downloadPdfBtn = document.getElementById('downloadPdfBtn');
 if (downloadPdfBtn) {
+    /* I map form fields to the hidden print template and then export it to PDF. */
     downloadPdfBtn.addEventListener('click', function(event) {
         event.preventDefault();
         
         try {
-            if (typeof html2pdf === 'undefined') throw new Error("html2pdf library missing");
+            if (typeof html2pdf === 'undefined') throw new Error("Η βιβλιοθήκη html2pdf λείπει.");
 
-           // 1. Γενικά Στοιχεία
+            /* I map fields from the form into the print template. */
             document.getElementById('pdf-customer-name').innerText = document.getElementById('customerName').value || "---";
             const phone = document.getElementById('customerPhone').value;
             const address = document.getElementById('customerAddress').value;
             document.getElementById('pdf-customer-address').innerText = (address || "---") + " | TEL: " + (phone || "---");
             document.getElementById('pdf-customer-dob').innerText = document.getElementById('customerDob').value || "---";
 
-            // 2. Στοιχεία Διπλώματος
             document.getElementById('pdf-driver-licence').innerText = document.getElementById('driverLicence').value || "---";
             document.getElementById('pdf-dl-issue').innerText = document.getElementById('driverLicIssueDate').value || "---";
             document.getElementById('pdf-dl-expiry').innerText = document.getElementById('driverLicExpiryDate').value || "---";
             document.getElementById('pdf-dl-issued-by').innerText = document.getElementById('driverLicIssuedBy').value || "---";
 
-            // 3. Στοιχεία Διαβατηρίου
             document.getElementById('pdf-driver-passport').innerText = document.getElementById('driverPassport').value || "---";
             const passCountry = document.getElementById('passportCountry').value;
             const passIssue = document.getElementById('passportIssueDate').value;
             document.getElementById('pdf-pass-country-date').innerText = (passCountry || "---") + " / " + (passIssue || "---");
 
-            // 4. Στοιχεία Συνοδηγού
             document.getElementById('pdf-ex-name').innerText = document.getElementById('extraDriverName').value || "---";
             document.getElementById('pdf-ex-licence').innerText = document.getElementById('extraDriverLicence').value || "---";
             document.getElementById('pdf-ex-dob').innerText = document.getElementById('extraDriverDob').value || "---";
@@ -291,34 +267,39 @@ if (downloadPdfBtn) {
             document.getElementById('pdf-ex-expiry').innerText = document.getElementById('extraDriverLicExpiryDate').value || "---";
             document.getElementById('pdf-ex-issued-by').innerText = document.getElementById('extraDriverLicIssuedBy').value || "---";
 
-            // 5. Όχημα & Τοποθεσίες
             document.getElementById('pdf-car-model').innerText = selectedCarModel || "---";
             document.getElementById('pdf-car-plate').innerText = selectedCarPlate || "---";
             document.getElementById('pdf-rented-at').innerText = document.getElementById('rentedAtLocation').value || "---";
             document.getElementById('pdf-return-to').innerText = document.getElementById('returnToLocation').value || "---";
             document.getElementById('pdf-fuel').innerText = document.getElementById('fuelLevel').value;
 
-            // 6. Ημερομηνίες & Ώρες
             document.getElementById('pdf-pickup-time').innerText = document.getElementById('pickupDate').value + " " + document.getElementById('pickupTime').value;
             document.getElementById('pdf-return-date').innerText = document.getElementById('returnDate').value + " " + document.getElementById('returnTime').value;
 
-            // 7. Οικονομικά & Ασφάλειες
             document.getElementById('pdf-deposit').innerText = "€ " + (document.getElementById('depositAmount').value || "0");
             document.getElementById('pdf-net-total').innerText = "€ " + (document.getElementById('netTotal').value || "0");
             
-            // Checkboxes ασφαλειών (τικάρει όποιο είναι επιλεγμένο)
             document.getElementById('pdf-ins-cdw').innerText = document.getElementById('insCDW').checked ? '[ X ]' : '[   ]';
             document.getElementById('pdf-ins-scdw').innerText = document.getElementById('insSCDW').checked ? '[ X ]' : '[   ]';
             document.getElementById('pdf-ins-tpc').innerText = document.getElementById('insTPC').checked ? '[ X ]' : '[   ]';
             document.getElementById('pdf-ins-pai').innerText = document.getElementById('insPAI').checked ? '[ X ]' : '[   ]';
 
-            // 8. Αυτόματη σημερινή ημερομηνία για την υπογραφή
-            const today = new Date();
-            document.getElementById('pdf-current-date').innerText = today.toLocaleDateString('el-GR');
+            document.getElementById('pdf-current-date').innerText = new Date().toLocaleDateString('el-GR');
 
-            // Generate the PDF from the template
+            // --- I place the signature image into the PDF template ---
+            const sigImageElem = document.getElementById('pdf-customer-signature-img');
+            if (signaturePad && !signaturePad.isEmpty()) {
+                /* I convert the drawn signature into a PNG image. */
+                sigImageElem.src = signaturePad.toDataURL("image/png");
+                sigImageElem.style.display = 'block'; 
+            } else {
+                sigImageElem.src = "";
+                sigImageElem.style.display = 'none'; 
+            }
+
+            /* I temporarily show the template, export it, then hide it again. */
             const element = document.getElementById('contract-print-template');
-            element.style.display = 'block'; // Temporarily show for capture
+            element.style.display = 'block'; 
 
             const opt = {
                 margin:       10,
@@ -329,50 +310,11 @@ if (downloadPdfBtn) {
             };
 
             html2pdf().set(opt).from(element).save().then(() => {
-                element.style.display = 'none'; // Hide again when done
+                element.style.display = 'none'; 
             });
 
         } catch (error) {
             console.error("PDF generation failed:", error.message);
         }
     });
-}
-// --- SIGNATURE PAD SETUP ---
-const canvas = document.getElementById('signatureCanvas');
-let signaturePad;
-
-if (canvas) {
-    // Βοηθητική συνάρτηση που υπολογίζει το σωστό μέγεθος του καμβά όταν ανοίγει το παράθυρο
-    function resizeCanvas() {
-        const ratio =  Math.max(window.devicePixelRatio || 1, 1);
-        canvas.width = canvas.offsetWidth * ratio;
-        canvas.height = canvas.offsetHeight * ratio;
-        canvas.getContext("2d").scale(ratio, ratio);
-    }
-
-    // Όταν το Modal ΑΝΟΙΞΕΙ ΠΛΗΡΩΣ, τότε φτιάχνουμε την υπογραφή
-    const contractModal = document.getElementById('contractModal');
-    if (contractModal) {
-        contractModal.addEventListener('shown.bs.modal', function () {
-            resizeCanvas();
-            
-            // Αν δεν υπάρχει ήδη το pad, το δημιουργούμε
-            if (!signaturePad) {
-                signaturePad = new SignaturePad(canvas, {
-                    backgroundColor: 'rgba(255, 255, 255, 0)', // Διάφανο φόντο
-                    penColor: 'rgb(0, 0, 100)' // Σκούρο μπλε χρώμα (σαν στυλό)
-                });
-            }
-        });
-    }
-
-    // Λειτουργία του κουμπιού "Καθαρισμός"
-    const clearBtn = document.getElementById('clearSignatureBtn');
-    if (clearBtn) {
-        clearBtn.addEventListener('click', function() {
-            if (signaturePad) {
-                signaturePad.clear();
-            }
-        });
-    }
 }

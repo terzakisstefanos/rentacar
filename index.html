@@ -1,29 +1,31 @@
 <!DOCTYPE html>
 <html lang="el">
 
+<!-- I define the admin UI and the hidden PDF print template in this file. -->
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Σύστημα Ενοικίασης Αυτοκινήτων</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
-        /* CSS για το Επαγγελματικό PDF Template (Caravel Style) */
+        /* I style the professional PDF template (Caravel style). */
         #contract-print-template {
-            display: none; 
+            display: none;
             font-family: 'Arial', sans-serif;
             color: #000;
             background-color: #fff;
             padding: 20px;
             width: 100%;
         }
-        
+
         .pdf-header {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
             margin-bottom: 10px;
         }
-        
+
         .pdf-logo {
             font-size: 38px;
             font-weight: 900;
@@ -40,7 +42,7 @@
             line-height: 1.3;
             text-align: center;
         }
-        
+
         .pdf-title-bar {
             background-color: #3f51b5;
             color: white;
@@ -87,20 +89,30 @@
             font-size: 9px;
             margin-bottom: 15px;
         }
-        
-        .pdf-insurance-table th, .pdf-insurance-table td {
+
+        .pdf-insurance-table th,
+        .pdf-insurance-table td {
             border: 1px solid #000;
             padding: 5px;
             text-align: left;
         }
-        
-        .pdf-insurance-table th { background-color: #f0f0f0; }
-        
-        .pdf-terms { font-size: 9px; margin-bottom: 10px; text-align: justify; line-height: 1.2; }
+
+        .pdf-insurance-table th {
+            background-color: #f0f0f0;
+        }
+
+        .pdf-terms {
+            font-size: 9px;
+            margin-bottom: 10px;
+            text-align: justify;
+            line-height: 1.2;
+        }
     </style>
 </head>
 
 <body class="bg-light">
+
+    <!-- I render the top navigation/header bar here. -->
 
     <nav class="navbar navbar-dark bg-dark mb-4">
         <div class="container">
@@ -109,38 +121,53 @@
     </nav>
 
     <div class="container">
+
+        <!-- I show the main actions (new contract + schedule lookup) here. -->
         <div class="row mb-4 align-items-center mt-4">
-            
+
             <div class="col-md-7">
                 <button id="new_contract_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-4 mb-3 fs-4 fw-bold"
                     data-bs-toggle="modal" data-bs-target="#contractModal">
                     + Δημιουργία Νέου Συμβολαίου
                 </button>
                 <div class="d-flex gap-3">
-                    <button id="return_car_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-3 fw-bold">Επιστροφή Οχήματος</button>
-                    <button id="available_cars_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-3 fw-bold">Διαθέσιμα Οχήματα</button>
+                    <button id="return_car_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-3 fw-bold">Επιστροφή
+                        Οχήματος</button>
+                    <button id="available_cars_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-3 fw-bold">Διαθέσιμα
+                        Οχήματα</button>
                 </div>
             </div>
-            
+
             <div class="col-md-5">
                 <div class="card shadow border-0 bg-dark text-white rounded-4 h-100">
                     <div class="card-body text-center py-4 d-flex flex-column justify-content-center">
                         <h5 class="text-uppercase text-secondary mb-3">Έλεγχος Κρατήσεων</h5>
-                        <input type="date" id="scheduleDate" class="form-control form-control-lg mb-4 text-center fw-bold shadow-none" style="cursor: pointer;">
-                        <button id="showScheduleBtn" class="btn btn-outline-light btn-lg w-100 fw-bold rounded-pill shadow-sm" data-bs-toggle="collapse" data-bs-target="#scheduleCollapse">Άνοιγμα Προγράμματος</button>
+                        <input type="date" id="scheduleDate"
+                            class="form-control form-control-lg mb-4 text-center fw-bold shadow-none"
+                            style="cursor: pointer;">
+                        <button id="showScheduleBtn"
+                            class="btn btn-outline-light btn-lg w-100 fw-bold rounded-pill shadow-sm"
+                            data-bs-toggle="collapse" data-bs-target="#scheduleCollapse">Άνοιγμα Προγράμματος</button>
                     </div>
                 </div>
             </div>
 
         </div>
 
+        <!-- I keep the daily schedule collapsible so it doesn't clutter the dashboard. -->
         <div class="collapse" id="scheduleCollapse">
             <div class="card card-body shadow-sm mb-5 border-0 rounded-4">
                 <h4 class="mb-3" id="scheduleTitle">Πρόγραμμα Ημέρας</h4>
                 <div class="table-responsive">
                     <table class="table table-striped table-hover align-middle">
                         <thead class="table-dark">
-                            <tr><th>Πελάτης</th><th>Αυτοκίνητο</th><th>Πινακίδα</th><th>Ενέργεια</th><th>Ώρα</th></tr>
+                            <tr>
+                                <th>Πελάτης</th>
+                                <th>Αυτοκίνητο</th>
+                                <th>Πινακίδα</th>
+                                <th>Ενέργεια</th>
+                                <th>Ώρα</th>
+                            </tr>
                         </thead>
                         <tbody id="scheduleTableBody"></tbody>
                     </table>
@@ -149,7 +176,9 @@
         </div>
     </div>
 
-    <div class="modal fade" id="contractModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
+    <!-- I use this Bootstrap modal for creating a new rental contract. -->
+    <div class="modal fade" id="contractModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1"
+        aria-hidden="true">
         <div class="modal-dialog modal-xl">
             <div class="modal-content">
                 <div class="modal-header bg-dark text-white">
@@ -158,69 +187,87 @@
                 <div class="modal-body p-4 bg-light">
                     <form id="contractForm">
                         <div class="row">
-                            
+
                             <div class="col-md-6 border-end pe-4">
-                                <h6 class="text-primary border-bottom pb-2 mb-3 fw-bold">1. Στοιχεία Ενοικιαστή & Έγγραφα</h6>
-                                
+                                <!-- I collect renter + document info in this column. -->
+                                <h6 class="text-primary border-bottom pb-2 mb-3 fw-bold">1. Στοιχεία Ενοικιαστή &
+                                    Έγγραφα</h6>
+
                                 <div class="mb-2">
                                     <label class="form-label text-muted small mb-0">Ονοματεπώνυμο Μισθωτή</label>
-                                    <input type="text" id="customerName" class="form-control" placeholder="Όνομα Πελάτη">
+                                    <input type="text" id="customerName" class="form-control"
+                                        placeholder="Όνομα Πελάτη">
                                 </div>
-                                
+
                                 <div class="row mb-2">
                                     <div class="col-6">
                                         <label class="form-label text-muted small mb-0">Τηλέφωνο</label>
-                                        <input type="tel" id="customerPhone" class="form-control" placeholder="Τηλέφωνο">
+                                        <input type="tel" id="customerPhone" class="form-control"
+                                            placeholder="Τηλέφωνο">
                                     </div>
                                     <div class="col-6">
                                         <label class="form-label text-muted small mb-0">Ημερομηνία Γέννησης</label>
                                         <input type="date" id="customerDob" class="form-control">
                                     </div>
                                 </div>
-                                
+
                                 <div class="mb-2">
                                     <label class="form-label text-muted small mb-0">Διεύθυνση / Τοπική Διεύθυνση</label>
-                                    <input type="text" id="customerAddress" class="form-control" placeholder="Οδός, Πόλη, ΤΚ / Ξενοδοχείο">
+                                    <input type="text" id="customerAddress" class="form-control"
+                                        placeholder="Οδός, Πόλη, ΤΚ / Ξενοδοχείο">
                                 </div>
-                                
+
                                 <div class="row mb-2 g-2">
-                                    <div class="col-12"><label class="form-label text-muted small mb-0 fw-bold">Στοιχεία Διπλώματος</label></div>
-                                    <div class="col-6"><input type="text" id="driverLicence" class="form-control form-control-sm" placeholder="Αρ. Διπλώματος"></div>
-                                    <div class="col-6"><input type="text" id="driverLicIssuedBy" class="form-control form-control-sm" placeholder="Εκδόθηκε Από"></div>
+                                    <div class="col-12"><label class="form-label text-muted small mb-0 fw-bold">Στοιχεία
+                                            Διπλώματος</label></div>
+                                    <div class="col-6"><input type="text" id="driverLicence"
+                                            class="form-control form-control-sm" placeholder="Αρ. Διπλώματος"></div>
+                                    <div class="col-6"><input type="text" id="driverLicIssuedBy"
+                                            class="form-control form-control-sm" placeholder="Εκδόθηκε Από"></div>
                                     <div class="col-6">
                                         <label class="text-muted mb-0" style="font-size:10px;">Ημ. Έκδοσης</label>
                                         <input type="date" id="driverLicIssueDate" class="form-control form-control-sm">
                                     </div>
                                     <div class="col-6">
                                         <label class="text-muted mb-0" style="font-size:10px;">Ημ. Λήξης</label>
-                                        <input type="date" id="driverLicExpiryDate" class="form-control form-control-sm">
+                                        <input type="date" id="driverLicExpiryDate"
+                                            class="form-control form-control-sm">
                                     </div>
                                 </div>
 
                                 <div class="row mb-4 g-2">
-                                    <div class="col-12"><label class="form-label text-muted small mb-0 fw-bold">Στοιχεία Διαβατηρίου/Ταυτότητας</label></div>
-                                    <div class="col-4"><input type="text" id="driverPassport" class="form-control form-control-sm" placeholder="Αριθμός"></div>
-                                    <div class="col-4"><input type="text" id="passportCountry" class="form-control form-control-sm" placeholder="Χώρα Έκδοσης"></div>
+                                    <div class="col-12"><label class="form-label text-muted small mb-0 fw-bold">Στοιχεία
+                                            Διαβατηρίου/Ταυτότητας</label></div>
+                                    <div class="col-4"><input type="text" id="driverPassport"
+                                            class="form-control form-control-sm" placeholder="Αριθμός"></div>
+                                    <div class="col-4"><input type="text" id="passportCountry"
+                                            class="form-control form-control-sm" placeholder="Χώρα Έκδοσης"></div>
                                     <div class="col-4">
                                         <label class="text-muted mb-0" style="font-size:10px;">Ημ. Έκδοσης</label>
                                         <input type="date" id="passportIssueDate" class="form-control form-control-sm">
                                     </div>
                                 </div>
 
-                                <h6 class="text-primary border-bottom pb-2 mt-4 mb-3 fw-bold">2. Στοιχεία Συνοδηγού (Additional Driver)</h6>
+                                <h6 class="text-primary border-bottom pb-2 mt-4 mb-3 fw-bold">2. Στοιχεία Συνοδηγού
+                                    (Additional Driver)</h6>
                                 <div class="mb-2">
-                                    <input type="text" id="extraDriverName" class="form-control form-control-sm" placeholder="Ονοματεπώνυμο Συνοδηγού (Αν υπάρχει)">
+                                    <input type="text" id="extraDriverName" class="form-control form-control-sm"
+                                        placeholder="Ονοματεπώνυμο Συνοδηγού (Αν υπάρχει)">
                                 </div>
                                 <div class="row mb-2 g-2">
-                                    <div class="col-6"><input type="text" id="extraDriverLicence" class="form-control form-control-sm" placeholder="Αρ. Διπλώματος"></div>
-                                    <div class="col-6"><input type="text" id="extraDriverLicIssuedBy" class="form-control form-control-sm" placeholder="Εκδόθηκε Από"></div>
+                                    <div class="col-6"><input type="text" id="extraDriverLicence"
+                                            class="form-control form-control-sm" placeholder="Αρ. Διπλώματος"></div>
+                                    <div class="col-6"><input type="text" id="extraDriverLicIssuedBy"
+                                            class="form-control form-control-sm" placeholder="Εκδόθηκε Από"></div>
                                     <div class="col-4">
                                         <label class="text-muted mb-0" style="font-size:10px;">Ημ. Έκδοσης</label>
-                                        <input type="date" id="extraDriverLicIssueDate" class="form-control form-control-sm">
+                                        <input type="date" id="extraDriverLicIssueDate"
+                                            class="form-control form-control-sm">
                                     </div>
                                     <div class="col-4">
                                         <label class="text-muted mb-0" style="font-size:10px;">Ημ. Λήξης</label>
-                                        <input type="date" id="extraDriverLicExpiryDate" class="form-control form-control-sm">
+                                        <input type="date" id="extraDriverLicExpiryDate"
+                                            class="form-control form-control-sm">
                                     </div>
                                     <div class="col-4">
                                         <label class="text-muted mb-0" style="font-size:10px;">Ημ. Γέννησης</label>
@@ -230,18 +277,37 @@
                             </div>
 
                             <div class="col-md-6 ps-4">
+                                <!-- I collect vehicle + financial info in this column. -->
                                 <h6 class="text-primary border-bottom pb-2 mb-3 fw-bold">3. Όχημα & Τοποθεσίες</h6>
-                                
+
                                 <label class="form-label text-muted small mb-0">Επιλογή Αυτοκινήτου</label>
                                 <div class="dropdown mb-3">
-                                    <button class="btn btn-white border w-100 text-start d-flex justify-content-between align-items-center bg-white" type="button" data-bs-toggle="dropdown" id="carDropdownBtn">
+                                    <button
+                                        class="btn btn-white border w-100 text-start d-flex justify-content-between align-items-center bg-white"
+                                        type="button" data-bs-toggle="dropdown" id="carDropdownBtn">
                                         <span id="selectedCarText" class="text-muted">Επιλογή από διαθέσιμα...</span>
                                         <span class="dropdown-toggle"></span>
                                     </button>
-                                    <ul class="dropdown-menu w-100 p-2 shadow-sm" id="carList" style="max-height: 200px; overflow-y: auto;">
-                                        <li><a class="dropdown-item car-option" href="#" data-model="Fiat 500 Cabrio" data-plate="HFX-51500"><img src="https://via.placeholder.com/50x30/ffcccb/000000?text=Fiat" class="me-3 rounded border" alt="Fiat" data-html2canvas-ignore="true"> Fiat 500 Cabrio <strong>HFX-51500</strong></a></li>
-                                        <li><a class="dropdown-item car-option" href="#" data-model="Toyota Yaris" data-plate="ZXY-1234"><img src="https://via.placeholder.com/50x30/add8e6/000000?text=Toyota" class="me-3 rounded border" alt="Toyota" data-html2canvas-ignore="true"> Toyota Yaris <strong>ZXY-1234</strong></a></li>
-                                        <li><a class="dropdown-item car-option" href="#" data-model="Nissan Qashqai" data-plate="IBH-5678"><img src="https://via.placeholder.com/50x30/d3d3d3/000000?text=Nissan" class="me-3 rounded border" alt="Nissan" data-html2canvas-ignore="true"> Nissan Qashqai <strong>IBH-5678</strong></a></li>
+                                    <ul class="dropdown-menu w-100 p-2 shadow-sm" id="carList"
+                                        style="max-height: 200px; overflow-y: auto;">
+                                        <li><a class="dropdown-item car-option" href="#" data-model="Fiat 500 Cabrio"
+                                                data-plate="HFX-51500"><img
+                                                    src="https://via.placeholder.com/50x30/ffcccb/000000?text=Fiat"
+                                                    class="me-3 rounded border" alt="Fiat"
+                                                    data-html2canvas-ignore="true"> Fiat 500 Cabrio
+                                                <strong>HFX-51500</strong></a></li>
+                                        <li><a class="dropdown-item car-option" href="#" data-model="Toyota Yaris"
+                                                data-plate="ZXY-1234"><img
+                                                    src="https://via.placeholder.com/50x30/add8e6/000000?text=Toyota"
+                                                    class="me-3 rounded border" alt="Toyota"
+                                                    data-html2canvas-ignore="true"> Toyota Yaris
+                                                <strong>ZXY-1234</strong></a></li>
+                                        <li><a class="dropdown-item car-option" href="#" data-model="Nissan Qashqai"
+                                                data-plate="IBH-5678"><img
+                                                    src="https://via.placeholder.com/50x30/d3d3d3/000000?text=Nissan"
+                                                    class="me-3 rounded border" alt="Nissan"
+                                                    data-html2canvas-ignore="true"> Nissan Qashqai
+                                                <strong>IBH-5678</strong></a></li>
                                     </ul>
                                 </div>
 
@@ -250,13 +316,15 @@
                                         <label class="form-label text-muted small fw-bold mb-1">Έναρξη</label>
                                         <input type="date" id="pickupDate" class="form-control form-control-sm mb-1">
                                         <input type="time" id="pickupTime" class="form-control form-control-sm mb-1">
-                                        <input type="text" id="rentedAtLocation" class="form-control form-control-sm" placeholder="Σημείο Παράδοσης">
+                                        <input type="text" id="rentedAtLocation" class="form-control form-control-sm"
+                                            placeholder="Σημείο Παράδοσης">
                                     </div>
                                     <div class="col-6">
                                         <label class="form-label text-muted small fw-bold mb-1">Λήξη</label>
                                         <input type="date" id="returnDate" class="form-control form-control-sm mb-1">
                                         <input type="time" id="returnTime" class="form-control form-control-sm mb-1">
-                                        <input type="text" id="returnToLocation" class="form-control form-control-sm" placeholder="Σημείο Επιστροφής">
+                                        <input type="text" id="returnToLocation" class="form-control form-control-sm"
+                                            placeholder="Σημείο Επιστροφής">
                                     </div>
                                 </div>
 
@@ -271,36 +339,45 @@
                                     </select>
                                 </div>
 
-                                <h6 class="text-primary border-bottom pb-2 mt-4 mb-3 fw-bold">4. Οικονομικά & Ασφάλειες</h6>
-                                
+                                <h6 class="text-primary border-bottom pb-2 mt-4 mb-3 fw-bold">4. Οικονομικά & Ασφάλειες
+                                </h6>
+
                                 <div class="row mb-3">
                                     <div class="col-6">
                                         <label class="form-label text-muted small mb-0">Προκαταβολή (€)</label>
                                         <input type="number" id="depositAmount" class="form-control" placeholder="0">
                                     </div>
                                     <div class="col-6">
-                                        <label class="form-label text-muted small mb-0 font-weight-bold text-success">Σύνολο Εις Χρέωση (€)</label>
-                                        <input type="number" id="netTotal" class="form-control fw-bold text-success" placeholder="0">
+                                        <label
+                                            class="form-label text-muted small mb-0 font-weight-bold text-success">Σύνολο
+                                            Εις Χρέωση (€)</label>
+                                        <input type="number" id="netTotal" class="form-control fw-bold text-success"
+                                            placeholder="0">
                                     </div>
                                 </div>
 
                                 <div class="bg-white border rounded p-2 mb-3">
-                                    <label class="form-label text-muted small mb-2 fw-bold border-bottom w-100">Επιλογές Ασφάλειας</label>
+                                    <label class="form-label text-muted small mb-2 fw-bold border-bottom w-100">Επιλογές
+                                        Ασφάλειας</label>
                                     <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="insCDW">
-                                        <label class="form-check-label small" for="insCDW">FULL INSURANCE (C.D.W.) - Μικτή Ασφάλεια</label>
+                                        <label class="form-check-label small" for="insCDW">FULL INSURANCE (C.D.W.) -
+                                            Μικτή Ασφάλεια</label>
                                     </div>
                                     <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="insSCDW">
-                                        <label class="form-check-label small" for="insSCDW">SPECIAL FULL (S.C.D.W.) - Πλήρης Απαλλαγή</label>
+                                        <label class="form-check-label small" for="insSCDW">SPECIAL FULL (S.C.D.W.) -
+                                            Πλήρης Απαλλαγή</label>
                                     </div>
                                     <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="insTPC">
-                                        <label class="form-check-label small" for="insTPC">THEFT PROTECTION (T.P.C.) - Ασφάλεια Κλοπής</label>
+                                        <label class="form-check-label small" for="insTPC">THEFT PROTECTION (T.P.C.) -
+                                            Ασφάλεια Κλοπής</label>
                                     </div>
                                     <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="insPAI">
-                                        <label class="form-check-label small" for="insPAI">PERSONAL ACCIDENT (P.A.I.) - Προσωπική Ασφάλεια</label>
+                                        <label class="form-check-label small" for="insPAI">PERSONAL ACCIDENT (P.A.I.) -
+                                            Προσωπική Ασφάλεια</label>
                                     </div>
                                 </div>
                             </div>
@@ -308,25 +385,34 @@
 
                         <div class="row mt-4">
                             <div class="col-12">
+                                <!-- I capture the customer's signature on a canvas. -->
                                 <h6 class="text-primary border-bottom pb-2 mb-3 fw-bold">5. Υπογραφή Πελάτη</h6>
-                                <div class="border rounded bg-white" style="position: relative; width: 100%; height: 150px; overflow: hidden;">
-                                    <canvas id="signatureCanvas" style="width: 100%; height: 100%; touch-action: none; cursor: crosshair;"></canvas>
-                                    <button type="button" id="clearSignatureBtn" class="btn btn-sm btn-outline-secondary" style="position: absolute; top: 10px; right: 10px; z-index: 10;">Καθαρισμός</button>
+                                <div class="border rounded bg-white"
+                                    style="position: relative; width: 100%; height: 150px; overflow: hidden;">
+                                    <canvas id="signatureCanvas"
+                                        style="width: 100%; height: 100%; touch-action: none; cursor: crosshair;"></canvas>
+                                    <button type="button" id="clearSignatureBtn"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        style="position: absolute; top: 10px; right: 10px; z-index: 10;">Καθαρισμός</button>
                                 </div>
                             </div>
                         </div>
                     </form>
                 </div>
-                
+
                 <div class="modal-footer bg-white border-top">
-                    <button type="button" class="btn btn-outline-dark btn-lg px-4" data-bs-dismiss="modal">Ακύρωση</button>
-                    <button type="button" id="downloadPdfBtn" class="btn btn-danger btn-lg px-4 shadow-sm">Λήψη PDF</button>
-                    <button type="button" id="saveContractBtn" class="btn btn-dark btn-lg px-5 shadow-sm">Αποθήκευση Συμβολαίου</button>
+                    <button type="button" class="btn btn-outline-dark btn-lg px-4"
+                        data-bs-dismiss="modal">Ακύρωση</button>
+                    <button type="button" id="downloadPdfBtn" class="btn btn-danger btn-lg px-4 shadow-sm">Λήψη
+                        PDF</button>
+                    <button type="button" id="saveContractBtn" class="btn btn-dark btn-lg px-5 shadow-sm">Αποθήκευση
+                        Συμβολαίου</button>
                 </div>
             </div>
         </div>
     </div>
 
+    <!-- I keep a hidden, print-friendly template that html2pdf exports to PDF. -->
     <div id="contract-print-template">
         <div class="pdf-header">
             <div class="pdf-logo">CARAVEL</div>
@@ -339,7 +425,8 @@
 
         <div class="pdf-title-bar">
             ΜΙΣΘΩΤΗΡΙΟ ΣΥΜΒΟΛΑΙΟ - RENTAL AGREEMENT<br>
-            <span style="font-size: 9px; font-weight: normal;">ΑΠΟΔΕΙΞΗ ΠΑΡΟΧΗΣ ΥΠΗΡΕΣΙΩΝ - Αποδ. του Άρθρου 13 Κ.Β.Σ.</span>
+            <span style="font-size: 9px; font-weight: normal;">ΑΠΟΔΕΙΞΗ ΠΑΡΟΧΗΣ ΥΠΗΡΕΣΙΩΝ - Αποδ. του Άρθρου 13
+                Κ.Β.Σ.</span>
         </div>
 
         <table class="pdf-table">
@@ -364,12 +451,16 @@
                 <td style="border-top:none; border-bottom:none;">
                     <table style="width:100%; font-size:9px;">
                         <tr>
-                            <td><span class="pdf-label">LICENCE No</span><span class="pdf-value" id="pdf-driver-licence"></span></td>
-                            <td><span class="pdf-label">DATE OF ISSUE</span><span class="pdf-value" id="pdf-dl-issue"></span></td>
+                            <td><span class="pdf-label">LICENCE No</span><span class="pdf-value"
+                                    id="pdf-driver-licence"></span></td>
+                            <td><span class="pdf-label">DATE OF ISSUE</span><span class="pdf-value"
+                                    id="pdf-dl-issue"></span></td>
                         </tr>
                         <tr>
-                            <td><span class="pdf-label">ISSUED BY</span><span class="pdf-value" id="pdf-dl-issued-by"></span></td>
-                            <td><span class="pdf-label">EXPIRY DATE</span><span class="pdf-value" id="pdf-dl-expiry"></span></td>
+                            <td><span class="pdf-label">ISSUED BY</span><span class="pdf-value"
+                                    id="pdf-dl-issued-by"></span></td>
+                            <td><span class="pdf-label">EXPIRY DATE</span><span class="pdf-value"
+                                    id="pdf-dl-expiry"></span></td>
                         </tr>
                     </table>
                 </td>
@@ -386,11 +477,14 @@
                 <td style="border-top:none;">
                     <table style="width:100%; font-size:9px;">
                         <tr>
-                            <td><span class="pdf-label">PASSPORT No</span><span class="pdf-value" id="pdf-driver-passport"></span></td>
-                            <td><span class="pdf-label">COUNTRY & DATE OF ISSUE</span><span class="pdf-value" id="pdf-pass-country-date"></span></td>
+                            <td><span class="pdf-label">PASSPORT No</span><span class="pdf-value"
+                                    id="pdf-driver-passport"></span></td>
+                            <td><span class="pdf-label">COUNTRY & DATE OF ISSUE</span><span class="pdf-value"
+                                    id="pdf-pass-country-date"></span></td>
                         </tr>
                         <tr>
-                            <td colspan="2"><span class="pdf-label">DATE OF BIRTH</span><span class="pdf-value" id="pdf-customer-dob"></span></td>
+                            <td colspan="2"><span class="pdf-label">DATE OF BIRTH</span><span class="pdf-value"
+                                    id="pdf-customer-dob"></span></td>
                         </tr>
                     </table>
                 </td>
@@ -409,8 +503,10 @@
                     <table style="width:100%; font-size:9px; margin-top:3px;">
                         <tr>
                             <td width="33%"><strong>NAME:</strong> <span class="pdf-value" id="pdf-ex-name"></span></td>
-                            <td width="33%"><strong>LICENCE:</strong> <span class="pdf-value" id="pdf-ex-licence"></span></td>
-                            <td width="33%"><strong>DATE OF BIRTH:</strong> <span class="pdf-value" id="pdf-ex-dob"></span></td>
+                            <td width="33%"><strong>LICENCE:</strong> <span class="pdf-value"
+                                    id="pdf-ex-licence"></span></td>
+                            <td width="33%"><strong>DATE OF BIRTH:</strong> <span class="pdf-value"
+                                    id="pdf-ex-dob"></span></td>
                         </tr>
                         <tr>
                             <td><strong>ISSUED BY:</strong> <span class="pdf-value" id="pdf-ex-issued-by"></span></td>
@@ -453,7 +549,8 @@
                 <tr>
                     <td>SPECIAL FULL INSURANCE (S.C.D.W.)</td>
                     <td>ΜΙΚΤΗ ΑΣΦΑΛΕΙΑ (S.C.D.W.) ΜΕ ΠΛΗΡΗ ΑΠΑΛΛΑΓΗ</td>
-                    <td style="text-align: center; font-weight: bold; font-family: monospace;" id="pdf-ins-scdw">[ ]</td>
+                    <td style="text-align: center; font-weight: bold; font-family: monospace;" id="pdf-ins-scdw">[ ]
+                    </td>
                 </tr>
                 <tr>
                     <td>THEFT PROTECTION (T.P.C.)</td>
@@ -469,32 +566,49 @@
         </table>
 
         <div class="pdf-terms">
-            Full Insurance doesn't cover tyres, wheels, passengers and damages under the car. The terms and conditions of this rental agreement have been properly explained to me and agreed thereto. If this rental is to be paid by credit card or charge card, my signature below will be considered to have been made on the applicable credit card voucher. I have read the terms and conditions on the reverse side of this rental agreement and agree thereto. Any and all disputes which may arise between Lessor and Renter will be settled before the competent courts of Athens in Greece.
+            Full Insurance doesn't cover tyres, wheels, passengers and damages under the car. The terms and conditions
+            of this rental agreement have been properly explained to me and agreed thereto. If this rental is to be paid
+            by credit card or charge card, my signature below will be considered to have been made on the applicable
+            credit card voucher. I have read the terms and conditions on the reverse side of this rental agreement and
+            agree thereto. Any and all disputes which may arise between Lessor and Renter will be settled before the
+            competent courts of Athens in Greece.
             <br><br>
-            Η μικτή ασφάλεια δεν καλύπτει ελαστικά, τροχούς (ζάντες), το κάτω μέρος του αυτοκινήτου και επιβάτες. Διάβασα προσεκτικά τους όρους και των δύο σελίδων αυτού του συμβολαίου και συμφωνώ απόλυτα. Αν η πληρωμή του συμβολαίου γίνει με πιστωτική κάρτα, η κάτωθι υπογραφή μου θεωρείται πως έγινε και στην αντίστοιχη πιστωτική κάρτα. Για κάθε διαφορά και υπόθεση από τη συμφωνία αυτή, αρμόδια είναι τα Δικαστήρια Ηρακλείου.
+            Η μικτή ασφάλεια δεν καλύπτει ελαστικά, τροχούς (ζάντες), το κάτω μέρος του αυτοκινήτου και επιβάτες.
+            Διάβασα προσεκτικά τους όρους και των δύο σελίδων αυτού του συμβολαίου και συμφωνώ απόλυτα. Αν η πληρωμή του
+            συμβολαίου γίνει με πιστωτική κάρτα, η κάτωθι υπογραφή μου θεωρείται πως έγινε και στην αντίστοιχη πιστωτική
+            κάρτα. Για κάθε διαφορά και υπόθεση από τη συμφωνία αυτή, αρμόδια είναι τα Δικαστήρια Ηρακλείου.
         </div>
 
-        <div style="display: flex; justify-content: space-between; margin-top: 15px; font-weight: bold; font-size: 11px;">
+        <div
+            style="display: flex; justify-content: space-between; margin-top: 15px; font-weight: bold; font-size: 11px;">
             <div>
                 DATE / ΗΜΕΡΟΜΗΝΙΑ<br>
-                <span id="pdf-current-date" style="font-weight: normal; font-family: monospace; font-size: 12px;"></span>
+                <span id="pdf-current-date"
+                    style="font-weight: normal; font-family: monospace; font-size: 12px;"></span>
             </div>
-            <div style="text-align: center; position: relative; min-width: 250px;">
-                <img id="pdf-customer-signature-img" src="" style="display:none; max-height: 50px; position: absolute; bottom: 15px; left: 50%; transform: translateX(-50%);">
-                RENTER'S SIGNATURE / ΥΠΟΓΡΑΦΗ ΜΙΣΘΩΤΟΥ
+
+            <div
+                style="text-align: center; min-width: 250px; display: flex; flex-direction: column; justify-content: flex-end;">
+                <div style="height: 55px; display: flex; align-items: flex-end; justify-content: center;">
+                    <img id="pdf-customer-signature-img" src="" style="display:none; max-height: 50px;">
+                </div>
+                <div style="border-top: 1px solid #000; padding-top: 5px; width: 100%;">
+                    RENTER'S SIGNATURE / ΥΠΟΓΡΑΦΗ ΜΙΣΘΩΤΟΥ
+                </div>
             </div>
         </div>
 
-        <div style="text-align: center; font-weight: bold; font-size: 12px; color: #000; margin-top: 25px; border-top: 1px solid #000; padding-top: 5px;">
+        <div
+            style="text-align: center; font-weight: bold; font-size: 12px; color: #000; margin-top: 25px; border-top: 1px solid #000; padding-top: 5px;">
             Ο ΠΕΛΑΤΗΣ ΕΙΝΑΙ ΥΠΕΥΘΥΝΟΣ ΓΙΑ ΠΛΗΡΩΜΗ ΚΑΘΕ ΤΡΟΧΑΙΑΣ ΠΑΡΑΒΑΣΗΣ<br>
             AGREE TO PAY ALL CHARGES FOR TRAFFIC VIOLATIONS
         </div>
-    </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
-    <script src="app.js"></script>
+        <!-- I load Bootstrap + PDF/signature libraries, then my app logic. -->
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+        <script src="app.js"></script>
 </body>
 
 </html>
