@@ -318,3 +318,115 @@ if (downloadPdfBtn) {
         }
     });
 }
+// --- CAMERA & OCR LOGIC FOR CAR RETURN ---
+
+// I set up a variable to hold the camera stream so I can turn it off later.
+let videoStream = null;
+
+// I grab all the elements I need from the Return Modal.
+const returnModal = document.getElementById('returnCarModal');
+const cameraArea = document.getElementById('cameraArea');
+const manualArea = document.getElementById('manualArea');
+const scannerVideo = document.getElementById('scannerVideo');
+const toggleInputModeBtn = document.getElementById('toggleInputModeBtn');
+const capturePlateBtn = document.getElementById('capturePlateBtn');
+const cameraStatus = document.getElementById('cameraStatus');
+const manualPlateInput = document.getElementById('manualPlateInput');
+
+if (returnModal) {
+    // When I open the Return Modal, I automatically try to start the camera.
+    returnModal.addEventListener('shown.bs.modal', function () {
+        startCamera();
+    });
+
+    // When I close the Return Modal, I completely turn off the camera to save battery.
+    returnModal.addEventListener('hidden.bs.modal', function () {
+        stopCamera();
+        
+        // I also reset the UI back to "camera mode" for the next time I open it.
+        cameraArea.classList.remove('d-none');
+        manualArea.classList.add('d-none');
+        toggleInputModeBtn.innerHTML = '⌨️ Αλλαγή σε Χειροκίνητη Πληκτρολόγηση';
+        cameraStatus.innerText = "Ενεργοποίηση κάμερας...";
+    });
+}
+
+if (toggleInputModeBtn) {
+    // I use this button to switch between the live camera and the manual text input.
+    toggleInputModeBtn.addEventListener('click', function() {
+        if (manualArea.classList.contains('d-none')) {
+            // I switch to manual typing mode.
+            stopCamera();
+            cameraArea.classList.add('d-none');
+            manualArea.classList.remove('d-none');
+            toggleInputModeBtn.innerHTML = '📸 Αλλαγή σε Κάμερα (Σκανάρισμα)';
+            manualPlateInput.focus(); // I automatically put the cursor in the input box.
+        } else {
+            // I switch back to the live camera mode.
+            manualArea.classList.add('d-none');
+            cameraArea.classList.remove('d-none');
+            toggleInputModeBtn.innerHTML = '⌨️ Αλλαγή σε Χειροκίνητη Πληκτρολόγηση';
+            startCamera();
+        }
+    });
+}
+
+// Function to start the camera or fallback to manual
+function startCamera() {
+    // I try to access the camera. If no camera is available or access is denied, the catch block runs.
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+        .then(function(stream) {
+            videoStream = stream;
+            scannerVideo.srcObject = stream;
+            cameraStatus.innerText = "Σκανάρισμα σε εξέλιξη...";
+            
+            // I immediately start the auto-scan loop once camera is live.
+            startAutoScan(); 
+        })
+        .catch(function(error) {
+            // If there's an error (no camera/denied access), I switch to manual mode automatically.
+            console.warn("Camera inaccessible, switching to manual:", error);
+            switchToManualMode(); 
+        });
+}
+
+// Function to switch to manual input mode
+function switchToManualMode() {
+    stopCamera(); // I ensure the camera is off
+    cameraArea.classList.add('d-none');
+    manualArea.classList.remove('d-none');
+    manualPlateInput.focus();
+}
+
+// Function to handle the continuous scan
+function startAutoScan() {
+    if (autoScanInterval) clearInterval(autoScanInterval);
+    
+    autoScanInterval = setInterval(async () => {
+        if (!videoStream) return;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = scannerVideo.videoWidth;
+        canvas.height = scannerVideo.videoHeight;
+        canvas.getContext('2d').drawImage(scannerVideo, 0, 0, canvas.width, canvas.height);
+
+        try {
+            const { data: { text } } = await Tesseract.recognize(canvas, 'eng');
+            const cleanText = text.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+
+            // If a valid pattern is found, I lock it in.
+            if (cleanText.length >= 4) {
+                clearInterval(autoScanInterval);
+                stopCamera();
+                manualPlateInput.value = cleanText;
+                
+                // I switch to the manual view so the user can verify the result.
+                cameraArea.classList.add('d-none');
+                manualArea.classList.remove('d-none');
+                cameraStatus.innerText = "Βρέθηκε πινακίδα!";
+            }
+        } catch (e) {
+            console.error("OCR Error during auto-scan:", e);
+        }
+    }, 1500);
+}

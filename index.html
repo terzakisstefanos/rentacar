@@ -1,15 +1,13 @@
 <!DOCTYPE html>
 <html lang="el">
 
-<!-- I define the admin UI and the hidden PDF print template in this file. -->
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Σύστημα Ενοικίασης Αυτοκινήτων</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
-        /* I style the professional PDF template (Caravel style). */
+        /* I style the professional PDF template (Caravel style). Note: CSS only accepts this type of comment! */
         #contract-print-template {
             display: none;
             font-family: 'Arial', sans-serif;
@@ -112,8 +110,6 @@
 
 <body class="bg-light">
 
-    <!-- I render the top navigation/header bar here. -->
-
     <nav class="navbar navbar-dark bg-dark mb-4">
         <div class="container">
             <span class="navbar-brand mb-0 h1">RentACar Admin</span>
@@ -122,7 +118,6 @@
 
     <div class="container">
 
-        <!-- I show the main actions (new contract + schedule lookup) here. -->
         <div class="row mb-4 align-items-center mt-4">
 
             <div class="col-md-7">
@@ -131,8 +126,8 @@
                     + Δημιουργία Νέου Συμβολαίου
                 </button>
                 <div class="d-flex gap-3">
-                    <button id="return_car_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-3 fw-bold">Επιστροφή
-                        Οχήματος</button>
+                    <button id="return_car_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-3 fw-bold"
+                        data-bs-toggle="modal" data-bs-target="#returnCarModal">Επιστροφή Οχήματος</button>
                     <button id="available_cars_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-3 fw-bold">Διαθέσιμα
                         Οχήματα</button>
                 </div>
@@ -154,7 +149,6 @@
 
         </div>
 
-        <!-- I keep the daily schedule collapsible so it doesn't clutter the dashboard. -->
         <div class="collapse" id="scheduleCollapse">
             <div class="card card-body shadow-sm mb-5 border-0 rounded-4">
                 <h4 class="mb-3" id="scheduleTitle">Πρόγραμμα Ημέρας</h4>
@@ -176,7 +170,6 @@
         </div>
     </div>
 
-    <!-- I use this Bootstrap modal for creating a new rental contract. -->
     <div class="modal fade" id="contractModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1"
         aria-hidden="true">
         <div class="modal-dialog modal-xl">
@@ -189,7 +182,6 @@
                         <div class="row">
 
                             <div class="col-md-6 border-end pe-4">
-                                <!-- I collect renter + document info in this column. -->
                                 <h6 class="text-primary border-bottom pb-2 mb-3 fw-bold">1. Στοιχεία Ενοικιαστή &
                                     Έγγραφα</h6>
 
@@ -277,7 +269,6 @@
                             </div>
 
                             <div class="col-md-6 ps-4">
-                                <!-- I collect vehicle + financial info in this column. -->
                                 <h6 class="text-primary border-bottom pb-2 mb-3 fw-bold">3. Όχημα & Τοποθεσίες</h6>
 
                                 <label class="form-label text-muted small mb-0">Επιλογή Αυτοκινήτου</label>
@@ -385,7 +376,6 @@
 
                         <div class="row mt-4">
                             <div class="col-12">
-                                <!-- I capture the customer's signature on a canvas. -->
                                 <h6 class="text-primary border-bottom pb-2 mb-3 fw-bold">5. Υπογραφή Πελάτη</h6>
                                 <div class="border rounded bg-white"
                                     style="position: relative; width: 100%; height: 150px; overflow: hidden;">
@@ -412,7 +402,82 @@
         </div>
     </div>
 
-    <!-- I keep a hidden, print-friendly template that html2pdf exports to PDF. -->
+
+    <div class="modal fade" id="returnCarModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1"
+        aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title">Επιστροφή Οχήματος</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4 bg-light text-center">
+
+                    <div id="plateInputSection">
+
+                        <div id="cameraArea" class="mb-3">
+                            <div class="position-relative border rounded bg-black mx-auto"
+                                style="width: 100%; max-width: 400px; height: 250px; overflow: hidden;">
+                                <video id="scannerVideo" style="width: 100%; height: 100%; object-fit: cover;" autoplay
+                                    playsinline></video>
+                                <div class="position-absolute top-50 start-50 translate-middle border border-danger border-3 rounded"
+                                    style="width: 70%; height: 60px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.5);"></div>
+                                <div id="cameraStatus"
+                                    class="position-absolute bottom-0 start-50 translate-middle-x text-white mb-2"
+                                    style="font-size: 12px;">Ενεργοποίηση κάμερας...</div>
+                            </div>
+                        </div>
+
+                        <div id="manualArea" class="mb-3 d-none">
+                            <label class="form-label text-muted small fw-bold">Αριθμός Κυκλοφορίας (Πινακίδα)</label>
+                            <input type="text" id="manualPlateInput"
+                                class="form-control form-control-lg text-uppercase fw-bold text-center mx-auto"
+                                placeholder="π.χ. HFX1500" style="letter-spacing: 2px; max-width: 300px;">
+                            <button type="button" id="searchPlateBtn"
+                                class="btn btn-dark mt-3 px-4 fw-bold">Αναζήτηση</button>
+                        </div>
+                    </div>
+
+                    <div class="mt-4">
+                        <button type="button" id="toggleInputModeBtn"
+                            class="btn btn-link text-decoration-none text-muted small">
+                            Αλλαγή σε Χειροκίνητη Πληκτρολόγηση
+                        </button>
+                    </div>
+                </div>
+
+                <div id="returnDetailsSection" class="d-none text-start mt-2">
+                    <h6 class="text-success fw-bold border-bottom pb-2 mb-3">Στοιχεία Επιστροφής</h6>
+                    <div class="alert alert-info py-2 mb-3" style="font-size: 0.9rem;">
+                        <strong>Πελάτης:</strong> <span id="returnCustomerNameDisplay">---</span><br>
+                        <strong>Όχημα:</strong> <span id="returnCarModelDisplay">---</span> (<span
+                            id="returnPlateDisplay"></span>)
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-muted small mb-0">Στάθμη Καυσίμου Επιστροφής</label>
+                        <select id="returnFuelLevel" class="form-select">
+                            <option value="FULL">FULL</option>
+                            <option value="3/4">3/4</option>
+                            <option value="1/2">1/2</option>
+                            <option value="1/4">1/4</option>
+                            <option value="RESERVE">RESERVE</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-muted small mb-0">Τοποθεσία Επιστροφής (Πραγματική)</label>
+                        <input type="text" id="actualReturnLocation" class="form-control" placeholder="π.χ. Αεροδρόμιο">
+                    </div>
+                    <button type="button" id="finalizeReturnBtn"
+                        class="btn btn-success w-100 btn-lg fw-bold shadow-sm mt-2">Ολοκλήρωση Επιστροφής</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+    </div>
+
+
     <div id="contract-print-template">
         <div class="pdf-header">
             <div class="pdf-logo">CARAVEL</div>
@@ -603,12 +668,13 @@
             Ο ΠΕΛΑΤΗΣ ΕΙΝΑΙ ΥΠΕΥΘΥΝΟΣ ΓΙΑ ΠΛΗΡΩΜΗ ΚΑΘΕ ΤΡΟΧΑΙΑΣ ΠΑΡΑΒΑΣΗΣ<br>
             AGREE TO PAY ALL CHARGES FOR TRAFFIC VIOLATIONS
         </div>
+    </div>
 
-        <!-- I load Bootstrap + PDF/signature libraries, then my app logic. -->
-        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
-        <script src="app.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js"></script>
+    <script src="app.js"></script>
 </body>
 
 </html>
