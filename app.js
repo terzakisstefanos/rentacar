@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', function() {
     
-    // --- 1. Global Variables & Defaults ---
+    // 1. Globals and defaults
     const dateInput = document.getElementById('scheduleDate');
     if (dateInput) {
         const today = new Date();
@@ -16,7 +16,7 @@ document.addEventListener('DOMContentLoaded', function() {
     let videoStream = null;
     let autoScanInterval = null;
 
-    // --- 2. Signature Pad Setup ---
+    // 2. Signature pad setup
     const canvas = document.getElementById('signatureCanvas');
     if (canvas) {
         function resizeCanvas() {
@@ -47,7 +47,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // --- 3. Insurance Description Update ---
+    // 3. Insurance description update
     const insSelect = document.getElementById('insuranceType');
     const insDesc = document.getElementById('insuranceDescription');
     if (insSelect && insDesc) {
@@ -66,7 +66,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // --- 4. Fetch and Render Daily Schedule ---
+    // 4. Load and render the daily schedule
     function loadScheduleData() {
         const scheduleDateObj = document.getElementById('scheduleDate');
         if(!scheduleDateObj) return;
@@ -124,7 +124,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // --- 5. Handle Car Selection ---
+    // 5. Handle car selection
     const carList = document.getElementById('carList');
     if (carList) {
         carList.addEventListener('click', function(e) {
@@ -138,7 +138,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // --- 6. UX Enhancements (Focus Jumps) ---
+    // 6. Focus helpers
     const pDateInput = document.getElementById('pickupDate');
     const pTimeInput = document.getElementById('pickupTime');
     const rDateInput = document.getElementById('returnDate');
@@ -158,7 +158,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // --- 7. Save Contract to Database ---
+    // 7. Save contract data
     function saveEventToDatabase(eventData) {
         return fetch('api/add_schedule.php', {
             method: 'POST',
@@ -221,7 +221,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // --- 8. NATIVE PDF GENERATION (pdfMake) ---
+    // 8. Generate the PDF contract
     const downloadPdfBtn = document.getElementById('downloadPdfBtn');
     if (downloadPdfBtn) {
         downloadPdfBtn.addEventListener('click', function(event) {
@@ -230,7 +230,7 @@ document.addEventListener('DOMContentLoaded', function() {
             try {
                 if (typeof pdfMake === 'undefined') throw new Error("Η βιβλιοθήκη pdfMake λείπει.");
 
-                // Μαζεύουμε τα δεδομένα της φόρμας
+                // Collect form data
                 const data = {
                     customerName: document.getElementById('customerName').value || "---",
                     phone: document.getElementById('customerPhone').value || "---",
@@ -273,13 +273,13 @@ document.addEventListener('DOMContentLoaded', function() {
                     insPAI: document.getElementById('insPAI').checked
                 };
 
-                // Παίρνουμε την υπογραφή του πελάτη ως εικόνα
+                // Capture the customer signature as an image
                 let sigImage = null;
                 if (signaturePad && !signaturePad.isEmpty()) {
                     sigImage = signaturePad.toDataURL("image/png");
                 }
 
-                // Χτίζουμε το PDF document
+                // Build the PDF document
                 const docDefinition = {
                     pageSize: 'A4',
                     pageMargins: [ 20, 30, 20, 30 ],
@@ -415,7 +415,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // --- 9. Camera & OCR Logic for Car Return ---
+    // 9. Camera and OCR for car returns
     const returnModal = document.getElementById('returnCarModal');
     const cameraArea = document.getElementById('cameraArea');
     const manualArea = document.getElementById('manualArea');
@@ -528,4 +528,117 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 1500); 
     }
 
-}); // Τέλος του DOMContentLoaded
+}); // End of DOMContentLoaded
+
+// 10. Search the plate in the database
+    const searchPlateBtn = document.getElementById('searchPlateBtn');
+    if (searchPlateBtn) {
+        searchPlateBtn.addEventListener('click', function() {
+            // Read the plate from the input
+            const plate = document.getElementById('manualPlateInput').value.trim();
+            
+            if (!plate) {
+                alert('Παρακαλώ εισάγετε πινακίδα.');
+                return;
+            }
+
+            // Show loading state on the button
+            searchPlateBtn.innerText = 'Αναζήτηση...';
+            searchPlateBtn.disabled = true;
+
+            // Call the PHP endpoint
+            fetch('api/search_plate.php?plate=' + encodeURIComponent(plate))
+                .then(function(response) { return response.json(); })
+                .then(function(result) {
+                    // Restore the button state
+                    searchPlateBtn.innerText = 'Αναζήτηση';
+                    searchPlateBtn.disabled = false;
+
+                    // Show the contract data when the plate is found
+                    if (result.status === 'success') {
+                        // Fill the return details
+                        document.getElementById('returnCustomerNameDisplay').innerText = result.data.customer_name;
+                        document.getElementById('returnCarModelDisplay').innerText = result.data.car_model;
+                        document.getElementById('returnPlateDisplay').innerText = result.data.plate_number;
+                        
+                        // Show the return details section
+                        document.getElementById('returnDetailsSection').classList.remove('d-none');
+                    } else if (result.status === 'not_found') {
+                        alert('Δεν βρέθηκε συμβόλαιο για την πινακίδα: ' + plate);
+                        document.getElementById('returnDetailsSection').classList.add('d-none');
+                    } else {
+                        alert(result.message); // Database error or similar
+                    }
+                })
+                .catch(function(error) {
+                    console.error('Communication error:', error);
+                    alert('Σφάλμα επικοινωνίας με τον server.');
+                    searchPlateBtn.innerText = 'Αναζήτηση';
+                    searchPlateBtn.disabled = false;
+                });
+        });
+    }
+
+    // --- 11. Ολοκλήρωση Επιστροφής Οχήματος (Το Πράσινο Κουμπί) ---
+    const finalizeReturnBtn = document.getElementById('finalizeReturnBtn');
+    if (finalizeReturnBtn) {
+        finalizeReturnBtn.addEventListener('click', function() {
+            // Μαζεύουμε τα δεδομένα από την οθόνη
+            const plate = document.getElementById('returnPlateDisplay').innerText;
+            const fuel = document.getElementById('returnFuelLevel').value;
+            const location = document.getElementById('actualReturnLocation').value;
+
+            if (!plate || plate === "---") {
+                alert("Σφάλμα: Δεν υπάρχει επιλεγμένο όχημα.");
+                return;
+            }
+
+            // Αλλάζουμε το κείμενο για να δείξουμε ότι φορτώνει
+            const originalText = finalizeReturnBtn.innerText;
+            finalizeReturnBtn.innerText = "Αποθήκευση...";
+            finalizeReturnBtn.disabled = true;
+
+            // Παίρνουμε "τηλέφωνο" το νέο αρχείο PHP
+            fetch('api/complete_return.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    plate: plate,
+                    fuel: fuel,
+                    location: location
+                })
+            })
+            .then(function(response) { return response.json(); })
+            .then(function(data) {
+                finalizeReturnBtn.innerText = originalText;
+                finalizeReturnBtn.disabled = false;
+
+                if (data.status === 'success') {
+                    alert("Η επιστροφή ολοκληρώθηκε με επιτυχία!");
+                    
+                    // Κλείνουμε το Modal
+                    const modalElement = document.getElementById('returnCarModal');
+                    const modalInstance = bootstrap.Modal.getInstance(modalElement);
+                    if (modalInstance) modalInstance.hide();
+                    
+                    // Καθαρίζουμε τη φόρμα για την επόμενη φορά
+                    document.getElementById('manualPlateInput').value = '';
+                    document.getElementById('actualReturnLocation').value = '';
+                    document.getElementById('returnDetailsSection').classList.add('d-none');
+                    
+                    // Ανανεώνουμε το πρόγραμμα της ημέρας!
+                    const showScheduleBtn = document.getElementById('showScheduleBtn');
+                    if (showScheduleBtn) showScheduleBtn.click();
+                    
+                } else {
+                    alert("Σφάλμα: " + data.message);
+                }
+            })
+            .catch(function(error) {
+                console.error("Σφάλμα:", error);
+                alert("Σφάλμα επικοινωνίας με τον server κατά την επιστροφή.");
+                finalizeReturnBtn.innerText = originalText;
+                finalizeReturnBtn.disabled = false;
+            });
+        });
+    }
