@@ -12,9 +12,7 @@ try {
 
     if (!empty($data->plate)) {
         
-        // Use N-prefixed Unicode strings so Greek text is stored correctly in SQL Server.
-        // Match return rows with LIKE so hidden spacing or encoding differences do not block the update.
-        // No date check is applied here.
+        // 1. Κλείνουμε το ραντεβού (όπως πριν)
         $sql = "UPDATE car_schedule 
                 SET action_type = N'Ολοκληρώθηκε' 
                 WHERE plate_number = :plate AND action_type LIKE N'%Επιστροφ%'";
@@ -22,8 +20,13 @@ try {
         $stmt = $conn->prepare($sql);
         $stmt->execute(['plate' => $data->plate]);
 
-        // Check whether any row was updated.
         if ($stmt->rowCount() > 0) {
+            
+            // 2. Η ΛΥΣΗ ΤΟΥ BUG: Το αμάξι επέστρεψε, άρα είναι ξανά Διαθέσιμο!
+            $updateSql = "UPDATE cars SET status = N'Διαθέσιμο' WHERE plate_number = :plate";
+            $updateStmt = $conn->prepare($updateSql);
+            $updateStmt->execute(['plate' => $data->plate]);
+
             echo json_encode(["status" => "success", "message" => "Η επιστροφή καταχωρήθηκε!"]);
         } else {
             echo json_encode(["status" => "error", "message" => "Δεν βρέθηκε εκκρεμές ραντεβού Επιστροφής για αυτή την πινακίδα."]);

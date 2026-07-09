@@ -156,18 +156,15 @@
                             <div class="col-md-6 ps-4">
                                 <h6 class="text-primary border-bottom pb-2 mb-3 fw-bold">3. Όχημα & Τοποθεσίες</h6>
 
-                                <label class="form-label text-muted small mb-0">Επιλογή Αυτοκινήτου</label>
-                                <div class="dropdown mb-3">
-                                    <button class="btn btn-white border w-100 text-start d-flex justify-content-between align-items-center bg-white" type="button" data-bs-toggle="dropdown" id="carDropdownBtn">
-                                        <span id="selectedCarText" class="text-muted">Επιλογή από διαθέσιμα...</span>
-                                        <span class="dropdown-toggle"></span>
-                                    </button>
-                                    <ul class="dropdown-menu w-100 p-2 shadow-sm" id="carList" style="max-height: 200px; overflow-y: auto;">
-                                        <li><a class="dropdown-item car-option" href="#" data-model="Fiat 500 Cabrio" data-plate="HFX-51500"><img src="https://via.placeholder.com/50x30/ffcccb/000000?text=Fiat" class="me-3 rounded border" alt="Fiat"> Fiat 500 Cabrio <strong>HFX-51500</strong></a></li>
-                                        <li><a class="dropdown-item car-option" href="#" data-model="Toyota Yaris" data-plate="ZXY-1234"><img src="https://via.placeholder.com/50x30/add8e6/000000?text=Toyota" class="me-3 rounded border" alt="Toyota"> Toyota Yaris <strong>ZXY-1234</strong></a></li>
-                                        <li><a class="dropdown-item car-option" href="#" data-model="Nissan Qashqai" data-plate="IBH-5678"><img src="https://via.placeholder.com/50x30/d3d3d3/000000?text=Nissan" class="me-3 rounded border" alt="Nissan"> Nissan Qashqai <strong>IBH-5678</strong></a></li>
-                                    </ul>
-                                </div>
+                              <label class="form-label text-muted small mb-0">Επιλογή Αυτοκινήτου</label>
+<div class="dropdown mb-3">
+    <button class="btn btn-white border w-100 text-start d-flex justify-content-between align-items-center bg-white" type="button" data-bs-toggle="dropdown" id="carDropdownBtn">
+        <span id="selectedCarText" class="text-muted">Επιλογή από διαθέσιμα...</span>
+        <span class="dropdown-toggle"></span>
+    </button>
+    <ul class="dropdown-menu w-100 p-2 shadow-sm" id="carList" style="max-height: 200px; overflow-y: auto;">
+        </ul>
+</div>
 
                                 <div class="row mb-3">
                                     <div class="col-6">
@@ -306,6 +303,57 @@
                     <button type="button" id="finalizeReturnBtn" class="btn btn-success w-100 btn-lg fw-bold shadow-sm mt-2">Ολοκλήρωση Επιστροφής</button>
                 </div>
 
+            </div>
+        </div>
+    </div>
+    <!-- Modal Διαχείρισης Στόλου -->
+    <div class="modal fade" id="fleetModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title">Διαχείριση Στόλου</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4 bg-light">
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover align-middle shadow-sm bg-white rounded">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Μάρκα & Μοντέλο</th>
+                                    <th>Πινακίδα</th>
+                                    <th>Κατάσταση</th>
+                                </tr>
+                            </thead>
+                            <tbody id="fleetTableBody">
+                                <!-- Εδώ η JavaScript θα βάλει τα αυτοκίνητα -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Modal Αναζήτησης Ιστορικού / Συμβολαίου -->
+    <div class="modal fade" id="searchContractModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-secondary text-white">
+                    <h5 class="modal-title">Αναζήτηση Συμβολαίου</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <label class="form-label text-muted mb-1">Αριθμός Συμβολαίου (ID)</label>
+                    <div class="input-group mb-4">
+                        <span class="input-group-text bg-light border-end-0">#</span>
+                        <input type="number" class="form-control border-start-0 ps-0" id="searchContractId" placeholder="π.χ. 1000">
+                        <button class="btn btn-primary px-4" id="btnSearchContract">Αναζήτηση</button>
+                    </div>
+                    
+                    <!-- Εδώ θα εμφανίζεται το "Ντοσιέ" μόλις το βρει -->
+                    <div id="contractResultArea" class="d-none alert alert-info shadow-sm mb-0">
+                        <!-- Τα δεδομένα θα μπουν εδώ από τη Javascript -->
+                    </div>
+                </div>
             </div>
         </div>
     </div>

@@ -158,18 +158,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // 7. Save contract data
-    function saveEventToDatabase(eventData) {
-        return fetch('api/add_schedule.php', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(eventData)
-        }).then(res => {
-            if (!res.ok) throw new Error("HTTP Error: " + res.status);
-            return res.json(); 
-        });
-    }
-
+ // --- 7. Save Contract to Database ---
     const saveContractBtn = document.getElementById('saveContractBtn');
     if (saveContractBtn) {
         saveContractBtn.addEventListener('click', function(event) {
@@ -186,19 +175,26 @@ document.addEventListener('DOMContentLoaded', function() {
                     return;
                 }
                 
-                const pickupData = {
-                    customerName: customerName, carModel: selectedCarModel, plateNumber: selectedCarPlate, 
-                    actionType: 'Παραλαβή', actionDate: pDate, actionTime: pTime
-                };
-
-                const returnData = {
-                    customerName: customerName, carModel: selectedCarModel, plateNumber: selectedCarPlate, 
-                    actionType: 'Επιστροφή', actionDate: rDate, actionTime: rTime
+                // Πλέον φτιάχνουμε ΕΝΑ ενιαίο πακέτο για το Συμβόλαιο
+                const contractData = {
+                    customerName: customerName, 
+                    carModel: selectedCarModel, 
+                    plateNumber: selectedCarPlate,
+                    pickupDate: pDate, 
+                    pickupTime: pTime,
+                    returnDate: rDate, 
+                    returnTime: rTime
                 };
                 
-                Promise.all([saveEventToDatabase(pickupData), saveEventToDatabase(returnData)])
-                .then(results => {
-                    if (results[0].status === 'success' && results[1].status === 'success') {
+                // Φωνάζουμε τον νέο τηλεφωνητή
+                fetch('api/save_contract.php', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(contractData)
+                })
+                .then(res => res.json())
+                .then(result => {
+                    if (result.status === 'success') {
                         const modalElement = document.getElementById('contractModal');
                         const modalInstance = bootstrap.Modal.getInstance(modalElement);
                         if(modalInstance) modalInstance.hide();
@@ -209,9 +205,10 @@ document.addEventListener('DOMContentLoaded', function() {
                         document.getElementById('selectedCarText').innerHTML = "Επιλογή από διαθέσιμα...";
                         selectedCarModel = ""; selectedCarPlate = "";
 
+                        const showScheduleBtn = document.getElementById('showScheduleBtn');
                         if (showScheduleBtn) showScheduleBtn.click();
                     } else {
-                        alert('Σφάλμα: Πρόβλημα με την αποθήκευση στη βάση.');
+                        alert('Σφάλμα: ' + result.message);
                     }
                 })
                 .catch(error => alert("Σφάλμα σύνδεσης με τον Server."));
@@ -640,5 +637,181 @@ document.addEventListener('DOMContentLoaded', function() {
                 finalizeReturnBtn.innerText = originalText;
                 finalizeReturnBtn.disabled = false;
             });
+        });
+    }
+
+    function loadavailablecars(){
+        fetch('dsadsa ').then(function(response){
+            return response.json;
+        }).then(function(data){const carListelement = document.getElementById('carlist');
+            
+        })
+    }
+
+
+// --- 12. Φόρτωση Διαθέσιμων Αυτοκινήτων από τη Βάση ---
+    function loadAvailableCars() {
+        fetch('api/get_cars.php')
+            .then(function(response) { return response.json(); })
+            .then(function(data) {
+                const carListElement = document.getElementById('carList');
+                if (!carListElement) return;
+
+                carListElement.innerHTML = ''; // Αδειάζουμε τη λίστα για ασφάλεια
+
+                if (data.status === 'success' && data.data.length > 0) {
+                    let hasAvailableCars = false;
+
+                    // Διαβάζουμε ένα-ένα τα αυτοκίνητα
+                    data.data.forEach(function(car) {
+                        // Αν το status του στη βάση είναι "Διαθέσιμο", το προσθέτουμε στο Dropdown!
+                        if (car.status === 'Διαθέσιμο') {
+                            hasAvailableCars = true;
+                            
+                            // Φτιάχνουμε το <li>
+                            const li = document.createElement('li');
+                            // Το "z-index" δεν χρειάζεται, απλά βάζουμε τα δεδομένα
+                            li.innerHTML = `
+                                <a class="dropdown-item car-option py-2 border-bottom" href="#" data-model="${car.brand} ${car.model}" data-plate="${car.plate_number}">
+                                    <strong>${car.brand} ${car.model}</strong> 
+                                    <span class="badge bg-light text-dark border ms-2">${car.plate_number}</span>
+                                </a>`;
+                            carListElement.appendChild(li);
+                        }
+                    });
+                    
+                    // Αν υπάρχουν αυτοκίνητα αλλά ΕΙΝΑΙ ΟΛΑ ΝΟΙΚΙΑΣΜΕΝΑ
+                    if (!hasAvailableCars) {
+                        carListElement.innerHTML = '<li><span class="dropdown-item text-danger">Κανένα διαθέσιμο όχημα αυτή τη στιγμή.</span></li>';
+                    }
+                } else {
+                    carListElement.innerHTML = '<li><span class="dropdown-item text-muted">Δεν βρέθηκαν οχήματα στη βάση.</span></li>';
+                }
+            })
+            .catch(function(error) {
+                console.error("Σφάλμα φόρτωσης οχημάτων:", error);
+            });
+    }
+
+    // Καλούμε την συνάρτηση αυτόματα με το που ανοίγει η σελίδα!
+    loadAvailableCars();
+
+    // --- 13. Προβολή Διαχείρισης Στόλου (Κουμπί "Διαθέσιμα Οχήματα") ---
+    const availableCarsBtn = document.getElementById('available_cars_btn');
+    if (availableCarsBtn) {
+        availableCarsBtn.addEventListener('click', function() {
+            
+            // 1. Ανοίγουμε το παράθυρο
+            const fleetModalElement = document.getElementById('fleetModal');
+            const fleetModal = new bootstrap.Modal(fleetModalElement);
+            fleetModal.show();
+
+            // 2. Ζητάμε τα δεδομένα από τη βάση
+            fetch('api/get_cars.php')
+                .then(function(response) { return response.json(); })
+                .then(function(data) {
+                    const tbody = document.getElementById('fleetTableBody');
+                    tbody.innerHTML = '';
+                    
+                    if (data.status === 'success' && data.data.length > 0) {
+                        data.data.forEach(function(car) {
+                            // Βάζουμε χρώματα ανάλογα με την κατάσταση
+                            let badgeClass = 'bg-success'; // Πράσινο για Διαθέσιμο
+                            if (car.status === 'Νοικιασμένο') badgeClass = 'bg-warning text-dark';
+                            if (car.status === 'Συνεργείο' || car.status === 'Αποσύρθηκε') badgeClass = 'bg-danger';
+
+                            // Φτιάχνουμε τη γραμμή του πίνακα
+                            tbody.innerHTML += `
+                                <tr>
+                                    <td class="fw-bold">${car.brand} ${car.model}</td>
+                                    <td><span class="badge bg-secondary border fs-6">${car.plate_number}</span></td>
+                                    <td><span class="badge ${badgeClass} fs-6">${car.status}</span></td>
+                                </tr>
+                            `;
+                        });
+                    } else {
+                        tbody.innerHTML = '<tr><td colspan="3" class="text-center text-muted py-4">Δεν βρέθηκαν οχήματα στον στόλο.</td></tr>';
+                    }
+                })
+                .catch(function(error) {
+                    console.error("Σφάλμα:", error);
+                    document.getElementById('fleetTableBody').innerHTML = '<tr><td colspan="3" class="text-center text-danger">Σφάλμα φόρτωσης.</td></tr>';
+                });
+        });
+    }
+
+    // Ανανέωση της λίστας κάθε φορά που ανοίγει το παράθυρο Νέου Συμβολαίου!
+    const contractModalObj = document.getElementById('contractModal');
+    if (contractModalObj) {
+        contractModalObj.addEventListener('show.bs.modal', function () {
+            // Καθαρίζουμε την προηγούμενη επιλογή για σιγουριά
+            document.getElementById('selectedCarText').innerHTML = 'Επιλογή από διαθέσιμα...';
+            selectedCarModel = ''; 
+            selectedCarPlate = '';
+            
+            // Τραβάμε τα φρέσκα δεδομένα
+            loadAvailableCars();
+        });
+    }
+
+
+
+// --- 14. Αναζήτηση Συμβολαίου βάσει ID ---
+    const btnSearchContract = document.getElementById('btnSearchContract');
+    if (btnSearchContract) {
+        btnSearchContract.addEventListener('click', function() {
+            const contractId = document.getElementById('searchContractId').value;
+            const resultArea = document.getElementById('contractResultArea');
+            
+            if (!contractId) {
+                alert("Παρακαλώ βάλε αριθμό συμβολαίου.");
+                return;
+            }
+
+            // Κρύβουμε την προηγούμενη απάντηση και δείχνουμε ότι φορτώνει
+            resultArea.classList.add('d-none');
+            const originalText = btnSearchContract.innerText;
+            btnSearchContract.innerText = "Ψάχνω...";
+            btnSearchContract.disabled = true;
+
+            fetch('api/search_contract.php?id=' + contractId)
+                .then(res => res.json())
+                .then(data => {
+                    btnSearchContract.innerText = originalText;
+                    btnSearchContract.disabled = false;
+                    
+                    if (data.status === 'success') {
+                        const c = data.data;
+                        
+                        // Φτιάχνουμε το "Ντοσιέ" του πελάτη
+                        resultArea.innerHTML = `
+                            <div class="d-flex justify-content-between border-bottom pb-2 mb-2">
+                                <strong><i class="fas fa-user text-primary"></i> ${c.customer_name}</strong>
+                                <span class="badge bg-success">${c.status}</span>
+                            </div>
+                            <div class="mb-1"><strong>Όχημα:</strong> ${c.car_model} <span class="badge bg-secondary">${c.plate_number}</span></div>
+                            <div class="mb-1"><strong>Παραλαβή:</strong> ${c.pickup_date}</div>
+                            <div class="mb-1"><strong>Επιστροφή:</strong> ${c.return_date}</div>
+                        `;
+                        
+                        // Αλλάζουμε το χρώμα σε μπλε (επιτυχία)
+                        resultArea.classList.remove('alert-danger');
+                        resultArea.classList.add('alert-info');
+                        resultArea.classList.remove('d-none');
+                        
+                    } else {
+                        // Αν δεν το βρει, βγάζουμε κόκκινο μήνυμα
+                        resultArea.innerHTML = `<strong>Σφάλμα:</strong> ${data.message}`;
+                        resultArea.classList.remove('alert-info');
+                        resultArea.classList.add('alert-danger');
+                        resultArea.classList.remove('d-none');
+                    }
+                })
+                .catch(err => {
+                    console.error("Σφάλμα επικοινωνίας:", err);
+                    btnSearchContract.innerText = originalText;
+                    btnSearchContract.disabled = false;
+                    alert("Σφάλμα επικοινωνίας με τον server.");
+                });
         });
     }
