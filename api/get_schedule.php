@@ -2,6 +2,9 @@
 // I use Athens timezone so PHP's default date/time functions match my local schedule dates.
 date_default_timezone_set('Europe/Athens');
 
+require_once __DIR__ . '/../auth.php';
+rentacar_require_login(['sales', 'washer', 'mechanic', 'admin']);
+
 // I return JSON because this endpoint is called from the frontend via fetch/AJAX.
 header('Content-Type: application/json; charset=utf-8');
 

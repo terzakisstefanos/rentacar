@@ -1,6 +1,9 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
 
+require_once __DIR__ . '/../auth.php';
+rentacar_require_login(['sales', 'washer', 'admin']);
+
 $serverName = "localhost"; 
 $database = "RentACarDB";
 
@@ -22,8 +25,8 @@ try {
 
         if ($stmt->rowCount() > 0) {
             
-            // 2. Η ΛΥΣΗ ΤΟΥ BUG: Το αμάξι επέστρεψε, άρα είναι ξανά Διαθέσιμο!
-            $updateSql = "UPDATE cars SET status = N'Διαθέσιμο' WHERE plate_number = :plate";
+            // 2. Η επιστροφή καταχωρήθηκε, άρα το αμάξι μένει ως Βρώμικο μέχρι να καθαριστεί.
+            $updateSql = "UPDATE cars SET status = N'Βρώμικο' WHERE plate_number = :plate";
             $updateStmt = $conn->prepare($updateSql);
             $updateStmt->execute(['plate' => $data->plate]);
 

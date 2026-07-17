@@ -1,0 +1,4 @@
+DirectoryIndex index.php login.php index.html
+
+RewriteEngine On
+RewriteRule ^index\.html$ index.php [L,R=302]

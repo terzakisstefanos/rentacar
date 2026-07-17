@@ -2,6 +2,9 @@
 // JSON response
 header('Content-Type: application/json; charset=utf-8');
 
+require_once __DIR__ . '/../auth.php';
+rentacar_require_login(['sales', 'washer', 'mechanic', 'admin']);
+
 $serverName = "localhost"; 
 $database = "RentACarDB";
 

@@ -12,6 +12,13 @@ document.addEventListener('DOMContentLoaded', function() {
 
     let selectedCarModel = "";
     let selectedCarPlate = "";
+    
+    // -- ΜΕΤΑΒΛΗΤΕΣ ΕΠΕΞΕΡΓΑΣΙΑΣ ΚΑΙ ΜΝΗΜΗΣ ΥΠΟΓΡΑΦΗΣ --
+    let currentEditingId = null;
+    let originalCarPlate = "";
+    let savedSignatureData = null; 
+    let pendingSignatureData = null;
+
     let signaturePad = null;
     let videoStream = null;
     let autoScanInterval = null;
@@ -29,12 +36,23 @@ document.addEventListener('DOMContentLoaded', function() {
         const contractModal = document.getElementById('contractModal');
         if (contractModal) {
             contractModal.addEventListener('shown.bs.modal', function () {
-                resizeCanvas();
+                resizeCanvas(); 
+                
                 if (!signaturePad) {
                     signaturePad = new SignaturePad(canvas, {
                         backgroundColor: 'rgba(255, 255, 255, 0)',
                         penColor: 'rgb(0, 0, 100)'
                     });
+                }
+
+                const signatureToRestore = pendingSignatureData || savedSignatureData;
+                if (signaturePad && signatureToRestore) {
+                    setTimeout(() => {
+                        if (signaturePad && signatureToRestore) {
+                            signaturePad.clear();
+                            signaturePad.fromDataURL(signatureToRestore);
+                        }
+                    }, 0);
                 }
             });
         }
@@ -43,6 +61,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (clearBtn) {
             clearBtn.addEventListener('click', function() {
                 if (signaturePad) signaturePad.clear();
+                savedSignatureData = null; 
             });
         }
     }
@@ -101,26 +120,236 @@ document.addEventListener('DOMContentLoaded', function() {
                     `;
                 });
             })
-            .catch(error => {
-                console.error('Σφάλμα λήψης:', error);
-                const tableBody = document.getElementById('scheduleTableBody');
-                if(tableBody) tableBody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Σφάλμα φόρτωσης.</td></tr>';
-            });
+            .catch(error => console.error('Σφάλμα λήψης:', error));
+    }
+
+    function trimSignatureDataUrl(dataUrl) {
+        return new Promise((resolve) => {
+            if (!dataUrl) {
+                resolve(null);
+                return;
+            }
+
+            const image = new Image();
+            image.onload = function() {
+                const sourceCanvas = document.createElement('canvas');
+                sourceCanvas.width = image.width;
+                sourceCanvas.height = image.height;
+
+                const sourceContext = sourceCanvas.getContext('2d');
+                sourceContext.drawImage(image, 0, 0);
+
+                const imageData = sourceContext.getImageData(0, 0, sourceCanvas.width, sourceCanvas.height).data;
+                let top = sourceCanvas.height;
+                let bottom = 0;
+                let left = sourceCanvas.width;
+                let right = 0;
+                let hasInk = false;
+
+                for (let y = 0; y < sourceCanvas.height; y++) {
+                    for (let x = 0; x < sourceCanvas.width; x++) {
+                        const alpha = imageData[(y * sourceCanvas.width + x) * 4 + 3];
+                        if (alpha > 0) {
+                            hasInk = true;
+                            if (x < left) left = x;
+                            if (x > right) right = x;
+                            if (y < top) top = y;
+                            if (y > bottom) bottom = y;
+                        }
+                    }
+                }
+
+                if (!hasInk) {
+                    resolve(dataUrl);
+                    return;
+                }
+
+                const padding = 6;
+                const startX = Math.max(0, left - padding);
+                const startY = Math.max(0, top - padding);
+                const endX = Math.min(sourceCanvas.width, right + padding + 1);
+                const endY = Math.min(sourceCanvas.height, bottom + padding + 1);
+                const trimmedWidth = endX - startX;
+                const trimmedHeight = endY - startY;
+                const trimmedCanvas = document.createElement('canvas');
+                trimmedCanvas.width = trimmedWidth;
+                trimmedCanvas.height = trimmedHeight;
+
+                const trimmedContext = trimmedCanvas.getContext('2d');
+                trimmedContext.drawImage(
+                    sourceCanvas,
+                    startX,
+                    startY,
+                    trimmedWidth,
+                    trimmedHeight,
+                    0,
+                    0,
+                    trimmedWidth,
+                    trimmedHeight
+                );
+
+                resolve(trimmedCanvas.toDataURL('image/png'));
+            };
+            image.onerror = function() {
+                resolve(dataUrl);
+            };
+            image.src = dataUrl;
+        });
+    }
+
+    function getCarStatusBadgeClass(status) {
+        switch (status) {
+            case 'Διαθέσιμο':
+                return 'bg-success';
+            case 'Νοικιασμένο':
+                return 'bg-warning text-dark';
+            case 'Βρώμικο':
+                return 'bg-warning text-dark';
+            case 'Χαλασμένο':
+                return 'bg-danger';
+            case 'Συνεργείο':
+                return 'bg-danger';
+            case 'Αποσύρθηκε':
+                return 'bg-secondary';
+            default:
+                return 'bg-secondary';
+        }
+    }
+
+    function buildContractPdfDefinition(data, signatureImage) {
+        return {
+            pageSize: 'A4',
+            pageMargins: [ 15, 15, 15, 15 ], 
+            defaultStyle: { fontSize: 8 },
+            content: [
+                {
+                    columns: [
+                        { text: 'CARAVEL', fontSize: 24, bold: true, color: '#d32f2f', width: '50%' },
+                        { text: 'CARAVEL S.A.\nHEAD OFFICE: Iraklion, 25th August str. Tel: 2810 245345\nΑ.Φ.Μ.: 094259124 • Δ.Ο.Υ. ΗΡΑΚΛΕΙΟΥ', alignment: 'right', fontSize: 7, width: '50%' }
+                    ],
+                    margin: [0, 0, 0, 5]
+                },
+                {
+                    table: {
+                        widths: ['*'],
+                        body: [ [ { text: 'ΜΙΣΘΩΤΗΡΙΟ ΣΥΜΒΟΛΑΙΟ - RENTAL AGREEMENT\nΑΠΟΔΕΙΞΗ ΠΑΡΟΧΗΣ ΥΠΗΡΕΣΙΩΝ - Αποδ. του Άρθρου 13 Κ.Β.Σ.', alignment: 'center', bold: true, fillColor: '#3f51b5', color: 'white', margin: [0, 2, 0, 2] } ] ]
+                    },
+                    layout: 'noBorders', margin: [0, 0, 0, 5]
+                },
+                {
+                    table: {
+                        widths: ['50%', '25%', '25%'],
+                        body: [
+                            [
+                                { text: [ {text: "RENTER'S NAME / ΟΝΟΜΑ ΜΙΣΘΩΤΟΥ\n", fontSize: 6, color: 'gray'}, {text: data.customerName + "\n", bold: true, fontSize: 10}, {text: "ADDRESS / ΔΙΕΥΘΥΝΣΗ - TEL / ΤΗΛ\n", fontSize: 6, color: 'gray'}, {text: data.address + " | " + data.phone, bold: true, fontSize: 9} ], margin: [0, 2, 0, 2] },
+                                { text: [ {text: "CAR MAKE / ΤΥΠΟΣ\n", fontSize: 6, color: 'gray'}, {text: data.carModel, bold: true, fontSize: 10} ], margin: [0, 2, 0, 2] },
+                                { text: [ {text: "CAR LIC NO / ΚΥΚΛΟΦΟΡΙΑΣ\n", fontSize: 6, color: 'gray'}, {text: data.carPlate, bold: true, fontSize: 10} ], margin: [0, 2, 0, 2] }
+                            ],
+                            [
+                                { text: [
+                                    {text: "LICENCE No: ", fontSize: 6, color: 'gray'}, {text: data.driverLicence + "\n", bold: true},
+                                    {text: "ISSUED BY: ", fontSize: 6, color: 'gray'}, {text: data.driverLicIssuedBy + "\n", bold: true},
+                                    {text: "DATE OF ISSUE: ", fontSize: 6, color: 'gray'}, {text: data.driverLicIssueDate + "  ", bold: true},
+                                    {text: "EXPIRY DATE: ", fontSize: 6, color: 'gray'}, {text: data.driverLicExpiryDate, bold: true}
+                                ], margin: [0, 2, 0, 2] },
+                                { text: [ {text: "WILL RETURN BY / ΘΑ ΕΠΙΣΤΡΑΦΕΙ\n", fontSize: 6, color: 'gray'}, {text: data.returnDate + " " + data.returnTime, bold: true, fontSize: 10} ], margin: [0, 2, 0, 2] },
+                                { text: [ {text: "WILL RETURN TO / ΣΗΜΕΙΟΝ ΕΠΙΣΤΡ.\n", fontSize: 6, color: 'gray'}, {text: data.returnTo, bold: true, fontSize: 10} ], margin: [0, 2, 0, 2] }
+                            ],
+                            [
+                                { text: [
+                                    {text: "PASSPORT No: ", fontSize: 6, color: 'gray'}, {text: data.driverPassport + "\n", bold: true},
+                                    {text: "COUNTRY & DATE OF ISSUE: ", fontSize: 6, color: 'gray'}, {text: data.passportCountry + " / " + data.passportIssueDate + "\n", bold: true},
+                                    {text: "DATE OF BIRTH: ", fontSize: 6, color: 'gray'}, {text: data.dob, bold: true}
+                                ], margin: [0, 2, 0, 2] },
+                                { text: [ {text: "RENTED AT / ΠΑΡΑΔΟΣΕΩΣ\n", fontSize: 6, color: 'gray'}, {text: data.rentedAt, bold: true, fontSize: 10} ], margin: [0, 2, 0, 2] },
+                                { text: [ {text: "TIME OUT / ΑΝΑΧΩΡΗΣΗ\n", fontSize: 6, color: 'gray'}, {text: data.pickupDate + " " + data.pickupTime, bold: true, fontSize: 10} ], margin: [0, 2, 0, 2] }
+                            ]
+                        ]
+                    },
+                    layout: { paddingTop: function() { return 0; }, paddingBottom: function() { return 0; } }, margin: [0, 0, 0, 5]
+                },
+                {
+                    table: {
+                        widths: ['100%'],
+                        body: [
+                            [ { text: 'ADDITIONAL DRIVER / ΣΥΝΟΔΗΓΟΣ', fillColor: '#eeeeee', fontSize: 7, bold: true, margin: [0, 2, 0, 2] } ],
+                            [ { text: [
+                                {text: "NAME: ", fontSize: 6, color: 'gray'}, {text: data.exName + "   ", bold: true},
+                                {text: "LICENCE: ", fontSize: 6, color: 'gray'}, {text: data.exLicence + "   ", bold: true},
+                                {text: "DATE OF BIRTH: ", fontSize: 6, color: 'gray'}, {text: data.exDob + "\n", bold: true},
+                                {text: "ISSUED BY: ", fontSize: 6, color: 'gray'}, {text: data.exIssuedBy + "   ", bold: true},
+                                {text: "ISSUE DATE: ", fontSize: 6, color: 'gray'}, {text: data.exIssueDate + "   ", bold: true},
+                                {text: "EXPIRY DATE: ", fontSize: 6, color: 'gray'}, {text: data.exExpiryDate, bold: true}
+                            ], margin: [0, 2, 0, 2] } ]
+                        ]
+                    },
+                    layout: { paddingTop: function() { return 0; }, paddingBottom: function() { return 0; } }, margin: [0, 0, 0, 5]
+                },
+                {
+                    table: {
+                        widths: ['33%', '33%', '34%'],
+                        body: [
+                            [
+                                { text: [ {text: "GASOLINE / ΒΕΝΖΙΝΗ\n", fontSize: 6, color: 'gray'}, {text: data.fuel, bold: true, fontSize: 10} ], margin: [0, 2, 0, 2] },
+                                { text: [ {text: "DEPOSIT / ΠΡΟΚΑΤΑΒΟΛΗ\n", fontSize: 6, color: 'gray'}, {text: "€ " + data.deposit, bold: true, fontSize: 10} ], margin: [0, 2, 0, 2] },
+                                { text: [ {text: "NET TOTAL / ΣΥΝΟΛΟ ΧΡΕΩΣΗΣ\n", fontSize: 6, color: 'red', bold: true}, {text: "€ " + data.netTotal, bold: true, fontSize: 12, color: 'red'} ], fillColor: '#f9f9f9', alignment: 'center', margin: [0, 2, 0, 2] }
+                            ]
+                        ]
+                    }, layout: { paddingTop: function() { return 0; }, paddingBottom: function() { return 0; } }, margin: [0, 0, 0, 5]
+                },
+                {
+                    table: {
+                        widths: ['40%', '40%', '20%'],
+                        headerRows: 1,
+                        body: [
+                            [ {text: 'ENGLISH', fillColor: '#f0f0f0', margin: [0, 2, 0, 2]}, {text: 'ΕΛΛΗΝΙΚΑ', fillColor: '#f0f0f0', margin: [0, 2, 0, 2]}, {text: 'ACCEPT', fillColor: '#f0f0f0', alignment: 'center', margin: [0, 2, 0, 2]} ],
+                            [ {text: 'FULL INSURANCE (C.D.W.)', margin: [0, 2, 0, 2]}, {text: 'ΜΙΚΤΗ ΑΣΦΑΛΕΙΑ', margin: [0, 2, 0, 2]}, {text: data.insCDW ? '[ X ]' : '[   ]', alignment: 'center', bold: true, margin: [0, 2, 0, 2]} ],
+                            [ {text: 'SPECIAL FULL INSURANCE (S.C.D.W.)', margin: [0, 2, 0, 2]}, {text: 'ΜΙΚΤΗ ΑΣΦΑΛΕΙΑ ΜΕ ΠΛΗΡΗ ΑΠΑΛΛΑΓΗ', margin: [0, 2, 0, 2]}, {text: data.insSCDW ? '[ X ]' : '[   ]', alignment: 'center', bold: true, margin: [0, 2, 0, 2]} ],
+                            [ {text: 'THEFT PROTECTION (T.P.C.)', margin: [0, 2, 0, 2]}, {text: 'ΑΣΦΑΛΕΙΑ ΚΛΟΠΗΣ', margin: [0, 2, 0, 2]}, {text: data.insTPC ? '[ X ]' : '[   ]', alignment: 'center', bold: true, margin: [0, 2, 0, 2]} ],
+                            [ {text: 'PERSONAL ACCIDENT INSURANCE (P.A.I.)', margin: [0, 2, 0, 2]}, {text: 'ΠΡΟΣΩΠΙΚΗ ΑΣΦΑΛΕΙΑ', margin: [0, 2, 0, 2]}, {text: data.insPAI ? '[ X ]' : '[   ]', alignment: 'center', bold: true, margin: [0, 2, 0, 2]} ]
+                        ]
+                    }, layout: { paddingTop: function() { return 0; }, paddingBottom: function() { return 0; } }, margin: [0, 0, 0, 5]
+                },
+                {
+                    text: "Full Insurance doesn't cover tyres, wheels, passengers and damages under the car. The terms and conditions of this rental agreement have been properly explained to me and agreed thereto. If this rental is to be paid by credit card or charge card, my signature below will be considered to have been made on the applicable credit card voucher. I have read the terms and conditions on the reverse side of this rental agreement and agree thereto. Any and all disputes which may arise between Lessor and Renter will be settled before the competent courts of Athens in Greece.\nΗ μικτή ασφάλεια δεν καλύπτει ελαστικά, τροχούς (ζάντες), το κάτω μέρος του αυτοκινήτου και επιβάτες. Διάβασα προσεκτικά τους όρους και των δύο σελίδων αυτού του συμβολαίου και συμφωνώ απόλυτα. Αν η πληρωμή του συμβολαίου γίνει με πιστωτική κάρτα, η κάτωθι υπογραφή μου θεωρείται πως έγινε και στην αντίστοιχη πιστωτική κάρτα. Για κάθε διαφορά και υπόθεση από τη συμφωνία αυτή, αρμόδια είναι τα Δικαστήρια Ηρακλείου.",
+                    fontSize: 5.4,
+                    lineHeight: 0.9,
+                    alignment: 'justify',
+                    margin: [0, 0, 0, 0] 
+                },
+                {
+                    columns: [
+                        { text: 'DATE / ΗΜΕΡΟΜΗΝΙΑ\n' + new Date().toLocaleDateString('el-GR'), width: '50%', bold: true, fontSize: 8, margin: [0, 0, 0, 0] },
+                        {
+                            width: '50%', alignment: 'center',
+                            stack: [
+                                signatureImage ? { image: signatureImage, width: 82, fit: [82, 24], alignment: 'center', margin: [0, 0, 0, 0] } : { text: '', margin: [0, 0, 0, 0], fontSize: 1 },
+                                { canvas: [ { type: 'line', x1: 50, y1: 0, x2: 135, y2: 0, lineWidth: 1 } ], margin: [0, 0, 0, 0] },
+                                { text: "RENTER'S SIGNATURE / ΥΠΟΓΡΑΦΗ ΜΙΣΘΩΤΟΥ", fontSize: 5.6, margin: [0, 0, 0, 0] }
+                            ],
+                            margin: [0, 0, 0, 0]
+                        }
+                    ],
+                    margin: [0, 0, 0, 0],
+                    unbreakable: true
+                },
+                {
+                    text: "Ο ΠΕΛΑΤΗΣ ΕΙΝΑΙ ΥΠΕΥΘΥΝΟΣ ΓΙΑ ΠΛΗΡΩΜΗ ΚΑΘΕ ΤΡΟΧΑΙΑΣ ΠΑΡΑΒΑΣΗΣ\nAGREE TO PAY ALL CHARGES FOR TRAFFIC VIOLATIONS",
+                    alignment: 'center', bold: true, fontSize: 6.8, margin: [0, 0, 0, 0]
+                }
+            ]
+        };
     }
 
     const showScheduleBtn = document.getElementById('showScheduleBtn');
-    if (showScheduleBtn) {
-        showScheduleBtn.addEventListener('click', loadScheduleData);
-    }
+    if (showScheduleBtn) showScheduleBtn.addEventListener('click', loadScheduleData);
 
     const scheduleInput = document.getElementById('scheduleDate');
     if (scheduleInput) {
         scheduleInput.addEventListener('change', function() { 
             this.blur();
             const scheduleCollapse = document.getElementById('scheduleCollapse');
-            if (scheduleCollapse && scheduleCollapse.classList.contains('show')) {
-                loadScheduleData();
-            }
+            if (scheduleCollapse && scheduleCollapse.classList.contains('show')) loadScheduleData();
         });
     }
 
@@ -150,7 +379,6 @@ document.addEventListener('DOMContentLoaded', function() {
             try{ pTimeInput.showPicker(); } catch (e) {}
         });
     }
-
     if (rDateInput && rTimeInput) {
         rDateInput.addEventListener('change', function() {
             this.blur(); rTimeInput.focus(); 
@@ -158,78 +386,38 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
- // --- 7. Save Contract to Database ---
+    // --- 7 & 8. ΑΠΟΘΗΚΕΥΣΗ ΣΥΜΒΟΛΑΙΟΥ & ΓΕΝΝΗΤΡΙΑ PDF ---
     const saveContractBtn = document.getElementById('saveContractBtn');
     if (saveContractBtn) {
-        saveContractBtn.addEventListener('click', function(event) {
-            event.preventDefault(); 
-            try {
-                const customerName = document.getElementById('customerName').value;
-                const pDate = document.getElementById('pickupDate').value;
-                const pTime = document.getElementById('pickupTime').value;
-                const rDate = document.getElementById('returnDate').value; 
-                const rTime = document.getElementById('returnTime').value;
-                
-                if (!customerName || !selectedCarModel || !pDate || !pTime || !rDate || !rTime) {
-                    alert('Παρακαλώ συμπληρώστε Όνομα, Όχημα και Ημ/Ώρες Παραλαβής & Επιστροφής.');
-                    return;
-                }
-                
-                // Πλέον φτιάχνουμε ΕΝΑ ενιαίο πακέτο για το Συμβόλαιο
-                const contractData = {
-                    customerName: customerName, 
-                    carModel: selectedCarModel, 
-                    plateNumber: selectedCarPlate,
-                    pickupDate: pDate, 
-                    pickupTime: pTime,
-                    returnDate: rDate, 
-                    returnTime: rTime
-                };
-                
-                // Φωνάζουμε τον νέο τηλεφωνητή
-                fetch('api/save_contract.php', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(contractData)
-                })
-                .then(res => res.json())
-                .then(result => {
-                    if (result.status === 'success') {
-                        const modalElement = document.getElementById('contractModal');
-                        const modalInstance = bootstrap.Modal.getInstance(modalElement);
-                        if(modalInstance) modalInstance.hide();
-                        
-                        document.getElementById('contractForm').reset();
-                        if (signaturePad) signaturePad.clear();
-                        
-                        document.getElementById('selectedCarText').innerHTML = "Επιλογή από διαθέσιμα...";
-                        selectedCarModel = ""; selectedCarPlate = "";
-
-                        const showScheduleBtn = document.getElementById('showScheduleBtn');
-                        if (showScheduleBtn) showScheduleBtn.click();
-                    } else {
-                        alert('Σφάλμα: ' + result.message);
-                    }
-                })
-                .catch(error => alert("Σφάλμα σύνδεσης με τον Server."));
-            } catch (err) {
-                console.error("Σφάλμα: ", err);
-            }
-        });
-    }
-
-    // 8. Generate the PDF contract
-    const downloadPdfBtn = document.getElementById('downloadPdfBtn');
-    if (downloadPdfBtn) {
-        downloadPdfBtn.addEventListener('click', function(event) {
+        saveContractBtn.addEventListener('click', async function(event) {
             event.preventDefault();
-            
+
+            if (saveContractBtn.dataset.saving === "true") return; 
+            saveContractBtn.dataset.saving = "true";
+
             try {
                 if (typeof pdfMake === 'undefined') throw new Error("Η βιβλιοθήκη pdfMake λείπει.");
 
-                // Collect form data
+                const customerName = document.getElementById('customerName').value;
+                const pDate = document.getElementById('pickupDate').value;
+                const pTime = document.getElementById('pickupTime').value;
+                const rDate = document.getElementById('returnDate').value;
+                const rTime = document.getElementById('returnTime').value;
+
+                if (!customerName || !selectedCarModel || !pDate || !pTime || !rDate || !rTime) {
+                    alert('Παρακαλώ συμπληρώστε Όνομα, Όχημα και Ημ/Ώρες Παραλαβής & Επιστροφής.');
+                    saveContractBtn.dataset.saving = "false";
+                    return;
+                }
+
+                const originalText = saveContractBtn.innerHTML;
+                saveContractBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Αποθήκευση...';
+                saveContractBtn.disabled = true;
+
                 const data = {
-                    customerName: document.getElementById('customerName').value || "---",
+                    contractId: currentEditingId,
+                    oldPlate: originalCarPlate,
+                    customerName: customerName || "---",
                     phone: document.getElementById('customerPhone').value || "---",
                     address: document.getElementById('customerAddress').value || "---",
                     dob: document.getElementById('customerDob').value || "---",
@@ -252,14 +440,15 @@ document.addEventListener('DOMContentLoaded', function() {
                     
                     carModel: selectedCarModel || "---",
                     carPlate: selectedCarPlate || "---",
+                    plateNumber: selectedCarPlate, 
                     rentedAt: document.getElementById('rentedAtLocation').value || "---",
                     returnTo: document.getElementById('returnToLocation').value || "---",
-                    fuel: document.getElementById('fuelLevel').value,
+                    fuel: document.getElementById('fuelLevel') ? document.getElementById('fuelLevel').value : "",
                     
-                    pickupDate: document.getElementById('pickupDate').value,
-                    pickupTime: document.getElementById('pickupTime').value,
-                    returnDate: document.getElementById('returnDate').value,
-                    returnTime: document.getElementById('returnTime').value,
+                    pickupDate: pDate,
+                    pickupTime: pTime,
+                    returnDate: rDate,
+                    returnTime: rTime,
                     
                     deposit: document.getElementById('depositAmount').value || "0",
                     netTotal: document.getElementById('netTotal').value || "0",
@@ -270,144 +459,70 @@ document.addEventListener('DOMContentLoaded', function() {
                     insPAI: document.getElementById('insPAI').checked
                 };
 
-                // Capture the customer signature as an image
-                let sigImage = null;
+                let finalSignature = null;
                 if (signaturePad && !signaturePad.isEmpty()) {
-                    sigImage = signaturePad.toDataURL("image/png");
+                    finalSignature = signaturePad.toDataURL("image/png");
+                } else if (savedSignatureData) {
+                    finalSignature = savedSignatureData;
                 }
+                const trimmedSignature = await trimSignatureDataUrl(finalSignature);
+                data.signatureBase64 = trimmedSignature;
 
-                // Build the PDF document
-                const docDefinition = {
-                    pageSize: 'A4',
-                    pageMargins: [ 20, 30, 20, 30 ],
-                    defaultStyle: { fontSize: 9 },
-                    content: [
-                        {
-                            columns: [
-                                { text: 'CARAVEL', fontSize: 26, bold: true, color: '#d32f2f', width: '50%' },
-                                { text: 'CARAVEL S.A.\nHEAD OFFICE: Iraklion, 25th August str. Tel: 2810 245345\nΑ.Φ.Μ.: 094259124 • Δ.Ο.Υ. ΗΡΑΚΛΕΙΟΥ • Α.Μ.Α.Ε. 32381/70/Β/94/62', alignment: 'right', fontSize: 8, width: '50%' }
-                            ],
-                            margin: [0, 0, 0, 10]
-                        },
-                        {
-                            table: {
-                                widths: ['*'],
-                                body: [ [ { text: 'ΜΙΣΘΩΤΗΡΙΟ ΣΥΜΒΟΛΑΙΟ - RENTAL AGREEMENT\nΑΠΟΔΕΙΞΗ ΠΑΡΟΧΗΣ ΥΠΗΡΕΣΙΩΝ - Αποδ. του Άρθρου 13 Κ.Β.Σ.', alignment: 'center', bold: true, fillColor: '#3f51b5', color: 'white', margin: [0, 5, 0, 5] } ] ]
-                            },
-                            layout: 'noBorders',
-                            margin: [0, 0, 0, 10]
-                        },
-                        {
-                            table: {
-                                widths: ['50%', '25%', '25%'],
-                                body: [
-                                    [
-                                        { text: [ {text: "RENTER'S NAME / ΟΝΟΜΑ ΜΙΣΘΩΤΟΥ\n", fontSize: 7, color: 'gray'}, {text: data.customerName + "\n\n", bold: true, fontSize: 11}, {text: "ADDRESS / ΔΙΕΥΘΥΝΣΗ - TEL / ΤΗΛ\n", fontSize: 7, color: 'gray'}, {text: data.address + " | " + data.phone, bold: true, fontSize: 10} ] },
-                                        { text: [ {text: "CAR MAKE / ΤΥΠΟΣ\n", fontSize: 7, color: 'gray'}, {text: data.carModel, bold: true, fontSize: 11} ] },
-                                        { text: [ {text: "CAR LIC NO / ΚΥΚΛΟΦΟΡΙΑΣ\n", fontSize: 7, color: 'gray'}, {text: data.carPlate, bold: true, fontSize: 11} ] }
-                                    ],
-                                    [
-                                        { text: [
-                                            {text: "LICENCE No: ", fontSize: 7, color: 'gray'}, {text: data.driverLicence + "\n", bold: true},
-                                            {text: "ISSUED BY: ", fontSize: 7, color: 'gray'}, {text: data.driverLicIssuedBy + "\n", bold: true},
-                                            {text: "DATE OF ISSUE: ", fontSize: 7, color: 'gray'}, {text: data.driverLicIssueDate + "  ", bold: true},
-                                            {text: "EXPIRY DATE: ", fontSize: 7, color: 'gray'}, {text: data.driverLicExpiryDate, bold: true}
-                                        ] },
-                                        { text: [ {text: "WILL RETURN BY / ΘΑ ΕΠΙΣΤΡΑΦΕΙ\n", fontSize: 7, color: 'gray'}, {text: data.returnDate + " " + data.returnTime, bold: true, fontSize: 11} ] },
-                                        { text: [ {text: "WILL RETURN TO / ΣΗΜΕΙΟΝ ΕΠΙΣΤΡ.\n", fontSize: 7, color: 'gray'}, {text: data.returnTo, bold: true, fontSize: 11} ] }
-                                    ],
-                                    [
-                                        { text: [
-                                            {text: "PASSPORT No: ", fontSize: 7, color: 'gray'}, {text: data.driverPassport + "\n", bold: true},
-                                            {text: "COUNTRY & DATE OF ISSUE: ", fontSize: 7, color: 'gray'}, {text: data.passportCountry + " / " + data.passportIssueDate + "\n", bold: true},
-                                            {text: "DATE OF BIRTH: ", fontSize: 7, color: 'gray'}, {text: data.dob, bold: true}
-                                        ] },
-                                        { text: [ {text: "RENTED AT / ΠΑΡΑΔΟΣΕΩΣ\n", fontSize: 7, color: 'gray'}, {text: data.rentedAt, bold: true, fontSize: 11} ] },
-                                        { text: [ {text: "TIME OUT / ΑΝΑΧΩΡΗΣΗ\n", fontSize: 7, color: 'gray'}, {text: data.pickupDate + " " + data.pickupTime, bold: true, fontSize: 11} ] }
-                                    ]
-                                ]
-                            },
-                            margin: [0, 0, 0, 10]
-                        },
-                        {
-                            table: {
-                                widths: ['100%'],
-                                body: [
-                                    [ { text: 'ADDITIONAL DRIVER / ΣΥΝΟΔΗΓΟΣ', fillColor: '#eeeeee', fontSize: 8, bold: true } ],
-                                    [ { text: [
-                                        {text: "NAME: ", fontSize: 7, color: 'gray'}, {text: data.exName + "   ", bold: true},
-                                        {text: "LICENCE: ", fontSize: 7, color: 'gray'}, {text: data.exLicence + "   ", bold: true},
-                                        {text: "DATE OF BIRTH: ", fontSize: 7, color: 'gray'}, {text: data.exDob + "\n", bold: true},
-                                        {text: "ISSUED BY: ", fontSize: 7, color: 'gray'}, {text: data.exIssuedBy + "   ", bold: true},
-                                        {text: "ISSUE DATE: ", fontSize: 7, color: 'gray'}, {text: data.exIssueDate + "   ", bold: true},
-                                        {text: "EXPIRY DATE: ", fontSize: 7, color: 'gray'}, {text: data.exExpiryDate, bold: true}
-                                    ] } ]
-                                ]
-                            },
-                            margin: [0, 0, 0, 10]
-                        },
-                        {
-                            table: {
-                                widths: ['33%', '33%', '34%'],
-                                body: [
-                                    [
-                                        { text: [ {text: "GASOLINE / ΒΕΝΖΙΝΗ\n", fontSize: 7, color: 'gray'}, {text: data.fuel, bold: true, fontSize: 12} ] },
-                                        { text: [ {text: "DEPOSIT / ΠΡΟΚΑΤΑΒΟΛΗ\n", fontSize: 7, color: 'gray'}, {text: "€ " + data.deposit, bold: true, fontSize: 12} ] },
-                                        { text: [ {text: "NET TOTAL / ΣΥΝΟΛΟ ΧΡΕΩΣΗΣ\n", fontSize: 7, color: 'red', bold: true}, {text: "€ " + data.netTotal, bold: true, fontSize: 14, color: 'red'} ], fillColor: '#f9f9f9', alignment: 'center' }
-                                    ]
-                                ]
-                            },
-                            margin: [0, 0, 0, 10]
-                        },
-                        {
-                            table: {
-                                widths: ['40%', '40%', '20%'],
-                                headerRows: 1,
-                                body: [
-                                    [ {text: 'ENGLISH', fillColor: '#f0f0f0'}, {text: 'ΕΛΛΗΝΙΚΑ', fillColor: '#f0f0f0'}, {text: 'ACCEPT', fillColor: '#f0f0f0', alignment: 'center'} ],
-                                    [ 'FULL INSURANCE (C.D.W.)', 'ΜΙΚΤΗ ΑΣΦΑΛΕΙΑ', {text: data.insCDW ? '[ X ]' : '[   ]', alignment: 'center', bold: true} ],
-                                    [ 'SPECIAL FULL INSURANCE (S.C.D.W.)', 'ΜΙΚΤΗ ΑΣΦΑΛΕΙΑ ΜΕ ΠΛΗΡΗ ΑΠΑΛΛΑΓΗ', {text: data.insSCDW ? '[ X ]' : '[   ]', alignment: 'center', bold: true} ],
-                                    [ 'THEFT PROTECTION (T.P.C.)', 'ΑΣΦΑΛΕΙΑ ΚΛΟΠΗΣ', {text: data.insTPC ? '[ X ]' : '[   ]', alignment: 'center', bold: true} ],
-                                    [ 'PERSONAL ACCIDENT INSURANCE (P.A.I.)', 'ΠΡΟΣΩΠΙΚΗ ΑΣΦΑΛΕΙΑ', {text: data.insPAI ? '[ X ]' : '[   ]', alignment: 'center', bold: true} ]
-                                ]
-                            },
-                            margin: [0, 0, 0, 10]
-                        },
-                        {
-                            text: "Full Insurance doesn't cover tyres, wheels, passengers and damages under the car. The terms and conditions of this rental agreement have been properly explained to me and agreed thereto. If this rental is to be paid by credit card or charge card, my signature below will be considered to have been made on the applicable credit card voucher. I have read the terms and conditions on the reverse side of this rental agreement and agree thereto. Any and all disputes which may arise between Lessor and Renter will be settled before the competent courts of Athens in Greece.\n\nΗ μικτή ασφάλεια δεν καλύπτει ελαστικά, τροχούς (ζάντες), το κάτω μέρος του αυτοκινήτου και επιβάτες. Διάβασα προσεκτικά τους όρους και των δύο σελίδων αυτού του συμβολαίου και συμφωνώ απόλυτα. Αν η πληρωμή του συμβολαίου γίνει με πιστωτική κάρτα, η κάτωθι υπογραφή μου θεωρείται πως έγινε και στην αντίστοιχη πιστωτική κάρτα. Για κάθε διαφορά και υπόθεση από τη συμφωνία αυτή, αρμόδια είναι τα Δικαστήρια Ηρακλείου.",
-                            fontSize: 7,
-                            alignment: 'justify',
-                            margin: [0, 0, 0, 20]
-                        },
-                        {
-                            columns: [
-                                { text: 'DATE / ΗΜΕΡΟΜΗΝΙΑ\n' + new Date().toLocaleDateString('el-GR'), width: '50%', bold: true },
-                                {
-                                    width: '50%',
-                                    alignment: 'center',
-                                    stack: [
-                                        (sigImage ? { image: sigImage, width: 120, alignment: 'center', margin: [0, -15, 0, 0] } : { text: '\n\n\n' }),
-                                        { canvas: [ { type: 'line', x1: 50, y1: 0, x2: 200, y2: 0, lineWidth: 1 } ], margin: [0, 5, 0, 5] },
-                                        { text: "RENTER'S SIGNATURE / ΥΠΟΓΡΑΦΗ ΜΙΣΘΩΤΟΥ", fontSize: 8 }
-                                    ]
-                                }
-                            ]
-                        },
-                        {
-                            text: "Ο ΠΕΛΑΤΗΣ ΕΙΝΑΙ ΥΠΕΥΘΥΝΟΣ ΓΙΑ ΠΛΗΡΩΜΗ ΚΑΘΕ ΤΡΟΧΑΙΑΣ ΠΑΡΑΒΑΣΗΣ\nAGREE TO PAY ALL CHARGES FOR TRAFFIC VIOLATIONS",
-                            alignment: 'center',
-                            bold: true,
-                            fontSize: 10,
-                            margin: [0, 25, 0, 0]
+                const docDefinition = buildContractPdfDefinition(data, trimmedSignature);
+                const pdfDocGenerator = pdfMake.createPdf(docDefinition);
+                
+                pdfDocGenerator.getBase64((pdfBase64String) => {
+                    data.pdfBase64 = pdfBase64String;
+
+                    fetch('api/save_contract.php', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify(data)
+                    })
+                    .then(res => res.json())
+                    .then(result => {
+                        saveContractBtn.innerHTML = originalText;
+                        saveContractBtn.disabled = false;
+                        saveContractBtn.dataset.saving = "false";
+
+                        if (result.status === 'success') {
+                            pdfDocGenerator.download('Contract_' + result.contract_id + '.pdf');
+
+                            const modalElement = document.getElementById('contractModal');
+                            const modalInstance = bootstrap.Modal.getInstance(modalElement);
+                            if(modalInstance) modalInstance.hide();
+                            
+                            // Καθαρισμός μεταβλητών
+                            currentEditingId = null;
+                            originalCarPlate = "";
+                            savedSignatureData = null; 
+                            
+                            document.getElementById('contractForm').reset();
+                            if (signaturePad) signaturePad.clear();
+                            document.getElementById('selectedCarText').innerHTML = "Επιλογή από διαθέσιμα...";
+                            selectedCarModel = ""; selectedCarPlate = "";
+
+                            const showScheduleBtn = document.getElementById('showScheduleBtn');
+                            if (showScheduleBtn) showScheduleBtn.click();
+                            
+                        } else {
+                            alert('Σφάλμα: ' + result.message);
                         }
-                    ]
-                };
+                    })
+                    .catch(err => {
+                        console.error("Σφάλμα:", err);
+                        saveContractBtn.innerHTML = originalText;
+                        saveContractBtn.disabled = false;
+                        saveContractBtn.dataset.saving = "false";
+                        alert("Σφάλμα σύνδεσης με τον Server.");
+                    });
+                });
 
-                pdfMake.createPdf(docDefinition).download('Contract_' + (data.customerName !== "---" ? data.customerName : 'Caravel') + '.pdf');
-
-            } catch (error) {
-                console.error("PDF generation failed:", error);
-                alert("Σφάλμα κατά τη δημιουργία του PDF.");
+            } catch (err) {
+                console.error("Σφάλμα: ", err);
+                saveContractBtn.innerHTML = "Αποθήκευση";
+                saveContractBtn.disabled = false;
+                saveContractBtn.dataset.saving = "false";
             }
         });
     }
@@ -514,8 +629,6 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (manualArea) manualArea.classList.remove('d-none');
                     if (toggleInputModeBtn) toggleInputModeBtn.innerHTML = 'Αλλαγή σε Κάμερα (Σκανάρισμα)';
                     if (cameraStatus) cameraStatus.innerText = "Βρέθηκε πινακίδα!";
-                    
-                    console.log("Success! Plate found: " + finalPlate);
                 } else if (cleanText.length > 2) {
                     if (cameraStatus) cameraStatus.innerText = "Βλέπω: " + cleanText + " (Ψάχνω πινακίδα...)";
                 }
@@ -525,46 +638,33 @@ document.addEventListener('DOMContentLoaded', function() {
         }, 1500); 
     }
 
-}); // End of DOMContentLoaded
-
-// 10. Search the plate in the database
+    // 10. Search the plate in the database
     const searchPlateBtn = document.getElementById('searchPlateBtn');
     if (searchPlateBtn) {
         searchPlateBtn.addEventListener('click', function() {
-            // Read the plate from the input
             const plate = document.getElementById('manualPlateInput').value.trim();
-            
-            if (!plate) {
-                alert('Παρακαλώ εισάγετε πινακίδα.');
-                return;
-            }
+            if (!plate) { alert('Παρακαλώ εισάγετε πινακίδα.'); return; }
 
-            // Show loading state on the button
             searchPlateBtn.innerText = 'Αναζήτηση...';
             searchPlateBtn.disabled = true;
 
-            // Call the PHP endpoint
             fetch('api/search_plate.php?plate=' + encodeURIComponent(plate))
                 .then(function(response) { return response.json(); })
                 .then(function(result) {
-                    // Restore the button state
                     searchPlateBtn.innerText = 'Αναζήτηση';
                     searchPlateBtn.disabled = false;
 
-                    // Show the contract data when the plate is found
                     if (result.status === 'success') {
-                        // Fill the return details
                         document.getElementById('returnCustomerNameDisplay').innerText = result.data.customer_name;
                         document.getElementById('returnCarModelDisplay').innerText = result.data.car_model;
                         document.getElementById('returnPlateDisplay').innerText = result.data.plate_number;
                         
-                        // Show the return details section
                         document.getElementById('returnDetailsSection').classList.remove('d-none');
                     } else if (result.status === 'not_found') {
                         alert('Δεν βρέθηκε συμβόλαιο για την πινακίδα: ' + plate);
                         document.getElementById('returnDetailsSection').classList.add('d-none');
                     } else {
-                        alert(result.message); // Database error or similar
+                        alert(result.message); 
                     }
                 })
                 .catch(function(error) {
@@ -576,34 +676,24 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // --- 11. Ολοκλήρωση Επιστροφής Οχήματος (Το Πράσινο Κουμπί) ---
+    // --- 11. Ολοκλήρωση Επιστροφής Οχήματος ---
     const finalizeReturnBtn = document.getElementById('finalizeReturnBtn');
     if (finalizeReturnBtn) {
         finalizeReturnBtn.addEventListener('click', function() {
-            // Μαζεύουμε τα δεδομένα από την οθόνη
             const plate = document.getElementById('returnPlateDisplay').innerText;
             const fuel = document.getElementById('returnFuelLevel').value;
             const location = document.getElementById('actualReturnLocation').value;
 
-            if (!plate || plate === "---") {
-                alert("Σφάλμα: Δεν υπάρχει επιλεγμένο όχημα.");
-                return;
-            }
+            if (!plate || plate === "---") { alert("Σφάλμα: Δεν υπάρχει επιλεγμένο όχημα."); return; }
 
-            // Αλλάζουμε το κείμενο για να δείξουμε ότι φορτώνει
             const originalText = finalizeReturnBtn.innerText;
             finalizeReturnBtn.innerText = "Αποθήκευση...";
             finalizeReturnBtn.disabled = true;
 
-            // Παίρνουμε "τηλέφωνο" το νέο αρχείο PHP
             fetch('api/complete_return.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    plate: plate,
-                    fuel: fuel,
-                    location: location
-                })
+                body: JSON.stringify({ plate: plate, fuel: fuel, location: location })
             })
             .then(function(response) { return response.json(); })
             .then(function(data) {
@@ -613,20 +703,16 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (data.status === 'success') {
                     alert("Η επιστροφή ολοκληρώθηκε με επιτυχία!");
                     
-                    // Κλείνουμε το Modal
                     const modalElement = document.getElementById('returnCarModal');
                     const modalInstance = bootstrap.Modal.getInstance(modalElement);
                     if (modalInstance) modalInstance.hide();
                     
-                    // Καθαρίζουμε τη φόρμα για την επόμενη φορά
                     document.getElementById('manualPlateInput').value = '';
                     document.getElementById('actualReturnLocation').value = '';
                     document.getElementById('returnDetailsSection').classList.add('d-none');
                     
-                    // Ανανεώνουμε το πρόγραμμα της ημέρας!
                     const showScheduleBtn = document.getElementById('showScheduleBtn');
                     if (showScheduleBtn) showScheduleBtn.click();
-                    
                 } else {
                     alert("Σφάλμα: " + data.message);
                 }
@@ -640,16 +726,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    function loadavailablecars(){
-        fetch('dsadsa ').then(function(response){
-            return response.json;
-        }).then(function(data){const carListelement = document.getElementById('carlist');
-            
-        })
-    }
-
-
-// --- 12. Φόρτωση Διαθέσιμων Αυτοκινήτων από τη Βάση ---
+    // --- 12. Φόρτωση Διαθέσιμων Αυτοκινήτων από τη Βάση ---
     function loadAvailableCars() {
         fetch('api/get_cars.php')
             .then(function(response) { return response.json(); })
@@ -657,34 +734,41 @@ document.addEventListener('DOMContentLoaded', function() {
                 const carListElement = document.getElementById('carList');
                 if (!carListElement) return;
 
-                carListElement.innerHTML = ''; // Αδειάζουμε τη λίστα για ασφάλεια
+                carListElement.innerHTML = ''; 
+
+                if (currentEditingId && originalCarPlate) {
+                    const li = document.createElement('li');
+                    li.innerHTML = `
+                        <a class="dropdown-item car-option py-2 border-bottom bg-info text-white" href="#" data-model="${selectedCarModel}" data-plate="${originalCarPlate}">
+                            <strong>${selectedCarModel}</strong> <span class="badge bg-light text-dark ms-2">${originalCarPlate}</span> (Τρέχον)
+                        </a>`;
+                    carListElement.appendChild(li);
+                }
 
                 if (data.status === 'success' && data.data.length > 0) {
                     let hasAvailableCars = false;
+                    const visibleStatuses = ['Διαθέσιμο', 'Βρώμικο', 'Χαλασμένο'];
 
-                    // Διαβάζουμε ένα-ένα τα αυτοκίνητα
                     data.data.forEach(function(car) {
-                        // Αν το status του στη βάση είναι "Διαθέσιμο", το προσθέτουμε στο Dropdown!
-                        if (car.status === 'Διαθέσιμο') {
+                        if (visibleStatuses.includes(car.status)) {
                             hasAvailableCars = true;
+                            const badgeClass = getCarStatusBadgeClass(car.status);
                             
-                            // Φτιάχνουμε το <li>
                             const li = document.createElement('li');
-                            // Το "z-index" δεν χρειάζεται, απλά βάζουμε τα δεδομένα
                             li.innerHTML = `
                                 <a class="dropdown-item car-option py-2 border-bottom" href="#" data-model="${car.brand} ${car.model}" data-plate="${car.plate_number}">
                                     <strong>${car.brand} ${car.model}</strong> 
                                     <span class="badge bg-light text-dark border ms-2">${car.plate_number}</span>
+                                    <span class="badge ${badgeClass} ms-2">${car.status}</span>
                                 </a>`;
                             carListElement.appendChild(li);
                         }
                     });
                     
-                    // Αν υπάρχουν αυτοκίνητα αλλά ΕΙΝΑΙ ΟΛΑ ΝΟΙΚΙΑΣΜΕΝΑ
-                    if (!hasAvailableCars) {
+                    if (!hasAvailableCars && !currentEditingId) {
                         carListElement.innerHTML = '<li><span class="dropdown-item text-danger">Κανένα διαθέσιμο όχημα αυτή τη στιγμή.</span></li>';
                     }
-                } else {
+                } else if (!currentEditingId) {
                     carListElement.innerHTML = '<li><span class="dropdown-item text-muted">Δεν βρέθηκαν οχήματα στη βάση.</span></li>';
                 }
             })
@@ -693,20 +777,16 @@ document.addEventListener('DOMContentLoaded', function() {
             });
     }
 
-    // Καλούμε την συνάρτηση αυτόματα με το που ανοίγει η σελίδα!
     loadAvailableCars();
 
-    // --- 13. Προβολή Διαχείρισης Στόλου (Κουμπί "Διαθέσιμα Οχήματα") ---
+    // --- 13. Προβολή Διαχείρισης Στόλου ---
     const availableCarsBtn = document.getElementById('available_cars_btn');
     if (availableCarsBtn) {
         availableCarsBtn.addEventListener('click', function() {
-            
-            // 1. Ανοίγουμε το παράθυρο
             const fleetModalElement = document.getElementById('fleetModal');
             const fleetModal = new bootstrap.Modal(fleetModalElement);
             fleetModal.show();
 
-            // 2. Ζητάμε τα δεδομένα από τη βάση
             fetch('api/get_cars.php')
                 .then(function(response) { return response.json(); })
                 .then(function(data) {
@@ -715,12 +795,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     
                     if (data.status === 'success' && data.data.length > 0) {
                         data.data.forEach(function(car) {
-                            // Βάζουμε χρώματα ανάλογα με την κατάσταση
-                            let badgeClass = 'bg-success'; // Πράσινο για Διαθέσιμο
-                            if (car.status === 'Νοικιασμένο') badgeClass = 'bg-warning text-dark';
-                            if (car.status === 'Συνεργείο' || car.status === 'Αποσύρθηκε') badgeClass = 'bg-danger';
+                            const badgeClass = getCarStatusBadgeClass(car.status);
 
-                            // Φτιάχνουμε τη γραμμή του πίνακα
                             tbody.innerHTML += `
                                 <tr>
                                     <td class="fw-bold">${car.brand} ${car.model}</td>
@@ -740,72 +816,94 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Ανανέωση της λίστας κάθε φορά που ανοίγει το παράθυρο Νέου Συμβολαίου!
     const contractModalObj = document.getElementById('contractModal');
     if (contractModalObj) {
         contractModalObj.addEventListener('show.bs.modal', function () {
-            // Καθαρίζουμε την προηγούμενη επιλογή για σιγουριά
-            document.getElementById('selectedCarText').innerHTML = 'Επιλογή από διαθέσιμα...';
-            selectedCarModel = ''; 
-            selectedCarPlate = '';
-            
-            // Τραβάμε τα φρέσκα δεδομένα
+            if (!currentEditingId) {
+                document.getElementById('selectedCarText').innerHTML = 'Επιλογή από διαθέσιμα...';
+                selectedCarModel = ''; 
+                selectedCarPlate = '';
+                    pendingSignatureData = null;
+            }
             loadAvailableCars();
+        });
+
+        contractModalObj.addEventListener('hidden.bs.modal', function () {
+            currentEditingId = null;
+            originalCarPlate = "";
+            savedSignatureData = null; 
+                pendingSignatureData = null;
+            document.getElementById('contractForm').reset();
+            if (signaturePad) signaturePad.clear();
         });
     }
 
-
-
-// --- 14. Αναζήτηση Συμβολαίου βάσει ID ---
+    // --- 14. Έξυπνη Αναζήτηση & Επεξεργασία Συμβολαίου ---
     const btnSearchContract = document.getElementById('btnSearchContract');
     if (btnSearchContract) {
         btnSearchContract.addEventListener('click', function() {
-            const contractId = document.getElementById('searchContractId').value;
+            const searchInput = document.getElementById('searchContractId').value.trim();
             const resultArea = document.getElementById('contractResultArea');
             
-            if (!contractId) {
-                alert("Παρακαλώ βάλε αριθμό συμβολαίου.");
-                return;
-            }
+            if (!searchInput) { alert("Παρακαλώ βάλε ID, Όνομα ή Ημερομηνία."); return; }
 
-            // Κρύβουμε την προηγούμενη απάντηση και δείχνουμε ότι φορτώνει
             resultArea.classList.add('d-none');
             const originalText = btnSearchContract.innerText;
             btnSearchContract.innerText = "Ψάχνω...";
             btnSearchContract.disabled = true;
 
-            fetch('api/search_contract.php?id=' + contractId)
+            fetch('api/search_contract.php?q=' + encodeURIComponent(searchInput))
                 .then(res => res.json())
                 .then(data => {
                     btnSearchContract.innerText = originalText;
                     btnSearchContract.disabled = false;
                     
                     if (data.status === 'success') {
-                        const c = data.data;
+                        let htmlContent = `<div class="text-success mb-3 fw-bold"><i class="fas fa-check-circle"></i> Βρέθηκαν ${data.data.length} συμβόλαια:</div>`;
                         
-                        // Φτιάχνουμε το "Ντοσιέ" του πελάτη
-                        resultArea.innerHTML = `
-                            <div class="d-flex justify-content-between border-bottom pb-2 mb-2">
-                                <strong><i class="fas fa-user text-primary"></i> ${c.customer_name}</strong>
-                                <span class="badge bg-success">${c.status}</span>
-                            </div>
-                            <div class="mb-1"><strong>Όχημα:</strong> ${c.car_model} <span class="badge bg-secondary">${c.plate_number}</span></div>
-                            <div class="mb-1"><strong>Παραλαβή:</strong> ${c.pickup_date}</div>
-                            <div class="mb-1"><strong>Επιστροφή:</strong> ${c.return_date}</div>
-                        `;
+                        data.data.forEach(c => {
+                            const pDateGR = c.pickup_date ? c.pickup_date.split('-').reverse().join('/') : '';
+                            const rDateGR = c.return_date ? c.return_date.split('-').reverse().join('/') : '';
+                            
+                            htmlContent += `
+                                <div class="card mb-3 shadow-sm border-0 bg-white">
+                                    <div class="card-body p-3">
+                                        <div class="d-flex justify-content-between border-bottom pb-2 mb-2">
+                                            <strong><i class="fas fa-user text-primary"></i> ${c.customer_name} <span class="text-muted">(#${c.contract_id})</span></strong>
+                                            <span class="badge bg-success">${c.status}</span>
+                                        </div>
+                                        <div class="mb-1"><strong>Όχημα:</strong> ${c.car_model} <span class="badge bg-secondary">${c.plate_number}</span></div>
+                                        <div class="mb-1"><strong>Παραλαβή:</strong> ${pDateGR}</div>
+                                        <div class="mb-1"><strong>Επιστροφή:</strong> ${rDateGR}</div>
+                                        
+                                        <div class="d-flex gap-2 mt-3">
+                                            <a href="pdfs/contract_${c.contract_id}.pdf" target="_blank" class="btn btn-sm btn-danger w-50 shadow-sm">
+                                                <i class="fas fa-file-pdf"></i> Προβολή
+                                            </a>
+                                            <button type="button" class="btn btn-sm btn-warning w-50 shadow-sm btn-edit-contract" data-id="${c.contract_id}">
+                                                <i class="fas fa-edit"></i> Επεξεργασία
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        });
                         
-                        // Αλλάζουμε το χρώμα σε μπλε (επιτυχία)
-                        resultArea.classList.remove('alert-danger');
-                        resultArea.classList.add('alert-info');
-                        resultArea.classList.remove('d-none');
+                        resultArea.innerHTML = htmlContent;
+                        resultArea.className = 'p-3 bg-light rounded mt-3'; 
                         
+                        document.querySelectorAll('.btn-edit-contract').forEach(btn => {
+                            btn.addEventListener('click', function() {
+                                const cid = this.getAttribute('data-id');
+                                loadContractForm(cid);
+                            });
+                        });
+
                     } else {
-                        // Αν δεν το βρει, βγάζουμε κόκκινο μήνυμα
-                        resultArea.innerHTML = `<strong>Σφάλμα:</strong> ${data.message}`;
-                        resultArea.classList.remove('alert-info');
-                        resultArea.classList.add('alert-danger');
-                        resultArea.classList.remove('d-none');
+                        resultArea.innerHTML = `<strong>Δεν βρέθηκε:</strong> ${data.message}`;
+                        resultArea.className = 'alert alert-warning mt-3';
                     }
+                    resultArea.classList.remove('d-none');
                 })
                 .catch(err => {
                     console.error("Σφάλμα επικοινωνίας:", err);
@@ -815,3 +913,74 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
         });
     }
+
+    function loadContractForm(contractId) {
+        fetch('pdfs/contract_' + contractId + '.json')
+            .then(r => r.json())
+            .then(jsonData => {
+                
+                currentEditingId = contractId;
+                originalCarPlate = jsonData.carPlate;
+
+                document.getElementById('customerName').value = jsonData.customerName !== "---" ? jsonData.customerName : "";
+                document.getElementById('customerPhone').value = jsonData.phone !== "---" ? jsonData.phone : "";
+                document.getElementById('customerAddress').value = jsonData.address !== "---" ? jsonData.address : "";
+                document.getElementById('customerDob').value = jsonData.dob !== "---" ? jsonData.dob : "";
+                
+                document.getElementById('driverLicence').value = jsonData.driverLicence !== "---" ? jsonData.driverLicence : "";
+                document.getElementById('driverLicIssueDate').value = jsonData.driverLicIssueDate !== "---" ? jsonData.driverLicIssueDate : "";
+                document.getElementById('driverLicExpiryDate').value = jsonData.driverLicExpiryDate !== "---" ? jsonData.driverLicExpiryDate : "";
+                document.getElementById('driverLicIssuedBy').value = jsonData.driverLicIssuedBy !== "---" ? jsonData.driverLicIssuedBy : "";
+                
+                document.getElementById('driverPassport').value = jsonData.driverPassport !== "---" ? jsonData.driverPassport : "";
+                document.getElementById('passportCountry').value = jsonData.passportCountry !== "---" ? jsonData.passportCountry : "";
+                document.getElementById('passportIssueDate').value = jsonData.passportIssueDate !== "---" ? jsonData.passportIssueDate : "";
+                
+                document.getElementById('extraDriverName').value = jsonData.exName !== "---" ? jsonData.exName : "";
+                document.getElementById('extraDriverLicence').value = jsonData.exLicence !== "---" ? jsonData.exLicence : "";
+                document.getElementById('extraDriverDob').value = jsonData.exDob !== "---" ? jsonData.exDob : "";
+                document.getElementById('extraDriverLicIssueDate').value = jsonData.exIssueDate !== "---" ? jsonData.exIssueDate : "";
+                document.getElementById('extraDriverLicExpiryDate').value = jsonData.exExpiryDate !== "---" ? jsonData.exExpiryDate : "";
+                document.getElementById('extraDriverLicIssuedBy').value = jsonData.exIssuedBy !== "---" ? jsonData.exIssuedBy : "";
+
+                document.getElementById('pickupDate').value = jsonData.pickupDate;
+                document.getElementById('pickupTime').value = jsonData.pickupTime;
+                document.getElementById('returnDate').value = jsonData.returnDate;
+                document.getElementById('returnTime').value = jsonData.returnTime;
+                document.getElementById('rentedAtLocation').value = jsonData.rentedAt !== "---" ? jsonData.rentedAt : "";
+                document.getElementById('returnToLocation').value = jsonData.returnTo !== "---" ? jsonData.returnTo : "";
+                
+                if(document.getElementById('fuelLevel')) document.getElementById('fuelLevel').value = jsonData.fuel;
+                document.getElementById('depositAmount').value = jsonData.deposit;
+                document.getElementById('netTotal').value = jsonData.netTotal;
+                
+                document.getElementById('insCDW').checked = jsonData.insCDW;
+                document.getElementById('insSCDW').checked = jsonData.insSCDW;
+                document.getElementById('insTPC').checked = jsonData.insTPC;
+                document.getElementById('insPAI').checked = jsonData.insPAI;
+
+                selectedCarModel = jsonData.carModel;
+                selectedCarPlate = jsonData.carPlate;
+                document.getElementById('selectedCarText').innerHTML = `<strong>${jsonData.carModel}</strong> <span class="badge bg-secondary ms-2">${jsonData.carPlate}</span>`;
+
+                if (jsonData.signatureBase64) {
+                    savedSignatureData = jsonData.signatureBase64; 
+                    pendingSignatureData = jsonData.signatureBase64;
+                } else {
+                    savedSignatureData = null;
+                    pendingSignatureData = null;
+                }
+
+                const searchModalElement = document.getElementById('searchContractModal');
+                bootstrap.Modal.getInstance(searchModalElement).hide();
+                
+                const contractModal = new bootstrap.Modal(document.getElementById('contractModal'));
+                contractModal.show();
+            })
+            .catch(err => {
+                console.error("Σφάλμα:", err);
+                alert("Δεν βρέθηκε το αρχείο δεδομένων (JSON) για αυτό το συμβόλαιο.");
+            });
+    }
+
+});
