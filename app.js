@@ -779,7 +779,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     loadAvailableCars();
 
-    // --- 13. Προβολή Διαχείρισης Στόλου ---
+    // --- 13. Προβολή Διαχείρισης Στόλου (ΧΩΡΙΣ Ενέργειες) ---
     const availableCarsBtn = document.getElementById('available_cars_btn');
     if (availableCarsBtn) {
         availableCarsBtn.addEventListener('click', function() {
@@ -981,6 +981,91 @@ document.addEventListener('DOMContentLoaded', function() {
                 console.error("Σφάλμα:", err);
                 alert("Δεν βρέθηκε το αρχείο δεδομένων (JSON) για αυτό το συμβόλαιο.");
             });
+    }
+
+    // --- 15. Δήλωση Ζημιάς (Sales Profile) ---
+    const submitDamageBtn = document.getElementById('submitDamageBtn');
+    if (submitDamageBtn) {
+        submitDamageBtn.addEventListener('click', async function() {
+            const plate = document.getElementById('damagePlate').value.trim();
+            const note = document.getElementById('damageNote').value.trim();
+            const photosInput = document.getElementById('damagePhotos');
+            
+            if (!plate) {
+                alert('Παρακαλώ εισάγετε πινακίδα οχήματος.');
+                return;
+            }
+            
+            if (!note) {
+                alert('Παρακαλώ περιγράψτε τη ζημιά.');
+                return;
+            }
+            
+            // Collect photos as base64
+            const photoFiles = photosInput.files;
+            const photos = [];
+            
+            if (photoFiles.length > 0) {
+                for (let i = 0; i < photoFiles.length; i++) {
+                    const base64 = await fileToBase64(photoFiles[i]);
+                    photos.push(base64);
+                }
+            }
+            
+            const originalText = submitDamageBtn.innerHTML;
+            submitDamageBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Αποθήκευση...';
+            submitDamageBtn.disabled = true;
+            
+            fetch('api/report_damage.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    plate: plate,
+                    note: note,
+                    photos: photos
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                submitDamageBtn.innerHTML = originalText;
+                submitDamageBtn.disabled = false;
+                
+                if (data.status === 'success') {
+                    alert('Η ζημιά καταχωρήθηκε με επιτυχία!');
+                    
+                    // Reset form
+                    document.getElementById('damagePlate').value = '';
+                    document.getElementById('damageNote').value = '';
+                    document.getElementById('damagePhotos').value = '';
+                    
+                    // Close modal
+                    const modalElement = document.getElementById('damageModal');
+                    const modalInstance = bootstrap.Modal.getInstance(modalElement);
+                    if (modalInstance) modalInstance.hide();
+                    
+                    // Refresh car list
+                    loadAvailableCars();
+                } else {
+                    alert('Σφάλμα: ' + data.message);
+                }
+            })
+            .catch(err => {
+                console.error('Σφάλμα:', err);
+                alert('Σφάλμα επικοινωνίας με τον server.');
+                submitDamageBtn.innerHTML = originalText;
+                submitDamageBtn.disabled = false;
+            });
+        });
+    }
+
+    // Helper function to convert file to base64
+    function fileToBase64(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = error => reject(error);
+        });
     }
 
 });

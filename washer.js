@@ -1,197 +1,129 @@
 document.addEventListener('DOMContentLoaded', function() {
-    const scheduleDate = document.getElementById('scheduleDate');
-    const scheduleTitle = document.getElementById('scheduleTitle');
-    const scheduleTableBody = document.getElementById('scheduleTableBody');
-    const washCarsTableBody = document.getElementById('washCarsTableBody');
-    const refreshCarsBtn = document.getElementById('refreshCarsBtn');
-    const showScheduleBtn = document.getElementById('showScheduleBtn');
-    const openDamageModalBtn = document.getElementById('openDamageModalBtn');
-    const damageModal = document.getElementById('damageModal');
-    const damagePlate = document.getElementById('damagePlate');
-    const damageNote = document.getElementById('damageNote');
-    const damagePhotos = document.getElementById('damagePhotos');
-    const submitDamageBtn = document.getElementById('submitDamageBtn');
-    const damageModalInstance = damageModal ? new bootstrap.Modal(damageModal) : null;
-
-    let selectedDamagePlate = '';
-
-    if (scheduleDate) {
-        const today = new Date();
-        const year = today.getFullYear();
-        const month = String(today.getMonth() + 1).padStart(2, '0');
-        const day = String(today.getDate()).padStart(2, '0');
-        scheduleDate.value = `${year}-${month}-${day}`;
-    }
-
-    function getStatusBadge(status) {
-        switch (status) {
-            case 'Διαθέσιμο': return 'badge-clean';
-            case 'Βρώμικο': return 'badge-dirty';
-            case 'Χαλασμένο': return 'badge-broken';
-            case 'Νοικιασμένο': return 'bg-warning text-dark';
-            default: return 'bg-secondary';
-        }
-    }
-
-    function loadScheduleData() {
-        if (!scheduleDate || !scheduleTitle || !scheduleTableBody) return;
-
-        const selectedDate = scheduleDate.value;
-        const formattedDate = new Date(selectedDate).toLocaleDateString('el-GR');
-        scheduleTitle.innerText = `Πρόγραμμα για: ${formattedDate}`;
-
-        fetch(`api/get_schedule.php?date=${selectedDate}`)
-            .then(response => response.json())
-            .then(data => {
-                scheduleTableBody.innerHTML = '';
-
-                if (!data || data.length === 0) {
-                    scheduleTableBody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">Κανένα ραντεβού για αυτή την ημερομηνία.</td></tr>';
-                    return;
-                }
-
-                data.forEach(item => {
-                    const badgeColor = item.actionType === 'Παραλαβή' ? 'primary' : 'success';
-                    scheduleTableBody.innerHTML += `
-                        <tr>
-                            <td class="fw-bold">${item.customerName}</td>
-                            <td>${item.carModel}</td>
-                            <td>${item.plateNumber}</td>
-                            <td><span class="badge bg-${badgeColor}">${item.actionType}</span></td>
-                            <td>${item.time}</td>
-                        </tr>
-                    `;
-                });
-            })
-            .catch(() => {
-                scheduleTableBody.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-4">Σφάλμα φόρτωσης προγράμματος.</td></tr>';
-            });
-    }
-
-    function loadCars() {
-        if (!washCarsTableBody) return;
-
-        fetch('api/get_cars.php')
-            .then(response => response.json())
-            .then(data => {
-                washCarsTableBody.innerHTML = '';
-
-                if (data.status !== 'success' || !data.data || data.data.length === 0) {
-                    washCarsTableBody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">Δεν βρέθηκαν οχήματα.</td></tr>';
-                    return;
-                }
-
-                const dirtyCars = data.data.filter(car => car.status === 'Βρώμικο');
-
-                if (dirtyCars.length === 0) {
-                    washCarsTableBody.innerHTML = '<tr><td colspan="4" class="text-center text-success py-4">Δεν υπάρχουν βρώμικα οχήματα αυτή τη στιγμή.</td></tr>';
-                    return;
-                }
-
-                dirtyCars.forEach(car => {
-                    const badgeClass = getStatusBadge(car.status);
-                    const canClean = car.status === 'Βρώμικο';
-
-                    washCarsTableBody.innerHTML += `
-                        <tr>
-                            <td class="fw-bold">${car.brand} ${car.model}</td>
-                            <td><span class="badge bg-secondary">${car.plate_number}</span></td>
-                            <td><span class="badge ${badgeClass}">${car.status}</span></td>
-                            <td class="text-end">
-                                ${canClean ? `<button class="btn btn-sm btn-success me-2 btn-mark-clean" data-plate="${car.plate_number}">Βρώμικο → Καθαρό</button>` : ''}
-                                <button class="btn btn-sm btn-danger btn-report-damage" data-plate="${car.plate_number}">Δήλωση Ζημιάς</button>
-                            </td>
-                        </tr>
-                    `;
-                });
-
-                document.querySelectorAll('.btn-mark-clean').forEach(btn => {
-                    btn.addEventListener('click', function() {
-                        updateStatus(this.dataset.plate, 'Διαθέσιμο');
-                    });
-                });
-
-                document.querySelectorAll('.btn-report-damage').forEach(btn => {
-                    btn.addEventListener('click', function() {
-                        selectedDamagePlate = this.dataset.plate;
-                        if (damagePlate) damagePlate.value = selectedDamagePlate;
-                        if (damageNote) damageNote.value = '';
-                        if (damagePhotos) damagePhotos.value = '';
-                        if (damageModalInstance) damageModalInstance.show();
-                    });
-                });
-            })
-            .catch(() => {
-                washCarsTableBody.innerHTML = '<tr><td colspan="4" class="text-center text-danger py-4">Σφάλμα φόρτωσης οχημάτων.</td></tr>';
-            });
-    }
-
-    function updateStatus(plate, status, note = '') {
-        const photoFiles = damagePhotos && damagePhotos.files ? Array.from(damagePhotos.files) : [];
-        const hasPhotos = photoFiles.length > 0;
-        if (status === 'Χαλασμένο' && hasPhotos) {
-            const formData = new FormData();
-            formData.append('plate', plate);
-            formData.append('status', status);
-            formData.append('note', note);
-            photoFiles.forEach(file => formData.append('photos[]', file));
-
-            fetch('api/update_car_status.php', {
-                method: 'POST',
-                body: formData
-            })
-                .then(response => response.json())
-                .then(result => {
-                    if (result.status === 'success') {
-                        loadCars();
-                        loadScheduleData();
-                    } else {
-                        alert(result.message || 'Σφάλμα ενημέρωσης κατάστασης.');
-                    }
-                })
-                .catch(() => alert('Σφάλμα επικοινωνίας με τον server.'));
+    
+    loadCars();
+    
+    // Submit damage
+    document.getElementById('submitDamageBtn').addEventListener('click', async function() {
+        const plate = document.getElementById('damagePlate').value.trim().toUpperCase();
+        const note = document.getElementById('damageNote').value.trim();
+        const photosInput = document.getElementById('damagePhotos');
+        
+        if (!plate) {
+            alert('Παρακαλώ εισάγετε πινακίδα.');
             return;
         }
-
-        fetch('api/update_car_status.php', {
+        
+        if (!note) {
+            alert('Παρακαλώ περιγράψτε τη ζημιά.');
+            return;
+        }
+        
+        const btn = this;
+        const originalHTML = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Αποθήκευση...';
+        btn.disabled = true;
+        
+        // Convert photos
+        const files = photosInput.files;
+// Προσωρινά χωρίς φωτογραφίες
+for (let i = 0; i < Math.min(files.length, 1); i++) {
+    photos.push(await fileToBase64(files[i]));
+}
+        
+        fetch('api/report_damage.php', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ plate, status, note })
+            body: JSON.stringify({ plate, note, photos })
         })
-            .then(response => response.json())
-            .then(result => {
-                if (result.status === 'success') {
-                    loadCars();
-                    loadScheduleData();
-                } else {
-                    alert(result.message || 'Σφάλμα ενημέρωσης κατάστασης.');
-                }
-            })
-            .catch(() => alert('Σφάλμα επικοινωνίας με τον server.'));
-    }
-
-    if (submitDamageBtn) {
-        submitDamageBtn.addEventListener('click', function() {
-            const plateValue = damagePlate ? damagePlate.value.trim() : selectedDamagePlate;
-            if (!plateValue) return;
-            selectedDamagePlate = plateValue;
-            updateStatus(plateValue, 'Χαλασμένο', damageNote ? damageNote.value.trim() : '');
-            if (damageModalInstance) damageModalInstance.hide();
+        .then(res => res.json())
+        .then(data => {
+            btn.innerHTML = originalHTML;
+            btn.disabled = false;
+            
+            if (data.status === 'success') {
+                alert('Η ζημιά καταχωρήθηκε με επιτυχία!');
+                
+                document.getElementById('damagePlate').value = '';
+                document.getElementById('damageNote').value = '';
+                document.getElementById('damagePhotos').value = '';
+                
+                bootstrap.Modal.getInstance(document.getElementById('damageModal')).hide();
+                loadCars();
+            } else {
+                alert('Σφάλμα: ' + data.message);
+            }
+        })
+        .catch(err => {
+            btn.innerHTML = originalHTML;
+            btn.disabled = false;
+            alert('Σφάλμα επικοινωνίας με τον server.');
         });
-    }
-
-    if (showScheduleBtn) showScheduleBtn.addEventListener('click', loadScheduleData);
-    if (openDamageModalBtn) {
-        openDamageModalBtn.addEventListener('click', function() {
-            selectedDamagePlate = '';
-            if (damagePlate) damagePlate.value = '';
-            if (damageNote) damageNote.value = '';
-            if (damagePhotos) damagePhotos.value = '';
-        });
-    }
-    if (refreshCarsBtn) refreshCarsBtn.addEventListener('click', loadCars);
-    if (scheduleDate) scheduleDate.addEventListener('change', loadScheduleData);
-
-    loadScheduleData();
-    loadCars();
+    });
+    
 });
+
+function loadCars() {
+    fetch('api/get_cars.php')
+        .then(res => res.json())
+        .then(data => {
+            const tbody = document.getElementById('carsTableBody');
+            
+            if (data.status === 'success') {
+                // Show only dirty cars
+                const dirtyCars = data.data.filter(car => car.status === 'Βρώμικο');
+                
+                document.getElementById('carsCount').textContent = dirtyCars.length;
+                
+                if (dirtyCars.length > 0) {
+                    tbody.innerHTML = dirtyCars.map(car => `
+                        <tr>
+                            <td class="ps-4 fw-bold">${car.brand} ${car.model}</td>
+                            <td><span class="badge bg-secondary fs-6">${car.plate_number}</span></td>
+                            <td class="text-end pe-4">
+                                <button class="btn btn-success btn-sm px-3" onclick="markAsClean('${car.plate_number}')">
+                                    <i class="fas fa-check me-1"></i>Καθαρό
+                                </button>
+                            </td>
+                        </tr>
+                    `).join('');
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-success fw-bold">Όλα τα οχήματα είναι καθαρά!</td></tr>';
+                }
+            }
+        })
+        .catch(err => {
+            document.getElementById('carsTableBody').innerHTML = 
+                '<tr><td colspan="3" class="text-center py-4 text-danger">Σφάλμα φόρτωσης.</td></tr>';
+        });
+}
+
+function markAsClean(plate) {
+    if (!confirm('Επιβεβαίωση: Το όχημα είναι καθαρό;')) return;
+    
+    fetch('api/update_car_status.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plate, status: 'Διαθέσιμο' })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.status === 'success') {
+            loadCars();
+        } else {
+            alert('Σφάλμα: ' + data.message);
+        }
+    });
+}
+
+function refreshCars() {
+    loadCars();
+}
+
+function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = error => reject(error);
+    });
+}

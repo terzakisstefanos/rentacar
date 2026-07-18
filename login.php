@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="login-header">
             <div class="text-uppercase small opacity-75">RentACar Admin</div>
             <h1 class="h3 mb-1">Σύνδεση Χρήστη</h1>
-            <div class="opacity-75">Πωλητής, πλυστής, μηχανικός, διαχειριστής</div>
+
         </div>
         <div class="login-body">
             <?php if ($error): ?>

@@ -2,10 +2,16 @@
 <html lang="el">
 
 <head>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="RentACar">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Σύστημα Ενοικίασης Αυτοκινήτων</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
         /* Δεν χρειαζόμαστε πλέον καθόλου custom CSS για το PDF! Όλα τα καθαρίσαμε. */
     </style>
@@ -21,40 +27,61 @@
 
     <div class="container">
 
-        <div class="row mb-4 align-items-center mt-4">
-            <div class="col-md-7">
-                <button id="new_contract_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-4 mb-3 fs-4 fw-bold"
-                    data-bs-toggle="modal" data-bs-target="#contractModal">
-                    + Δημιουργία Νέου Συμβολαίου
-                </button>
-                <div class="d-flex gap-3">
-                    <button id="return_car_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-3 fw-bold"
-                        data-bs-toggle="modal" data-bs-target="#returnCarModal">Επιστροφή Οχήματος</button>
-                    <button id="available_cars_btn" class="btn btn-dark shadow-sm btn-lg w-100 py-3 fw-bold">Διαθέσιμα
-                        Οχήματα</button>
-                    <button id="openDamageReportBtn" class="btn btn-dark shadow-sm btn-lg w-100 py-3 fw-bold"
-                        data-bs-toggle="modal" data-bs-target="#damageModal">Δήλωση Ζημιάς</button>
-                    <button type="button" class="btn btn-dark shadow-sm btn-lg w-100 py-3 fw-bold" data-bs-toggle="modal"
-                        data-bs-target="#searchContractModal">
-                        <i class="fas fa-search"></i> Αναζήτηση Συμβολαίου
-                    </button>
-                </div>  
-            </div>
+ <!-- Top Action Bar -->
+<div class="row g-3 mb-4 mt-4">
+    <div class="col-12 col-lg-6">
+        <button type="button" class="btn btn-dark btn-lg w-100 py-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#contractModal">
+            <i class="fas fa-file-contract me-3"></i> Νέο Συμβόλαιο
+        </button>
+    </div>
+    <div class="col-12 col-lg-6">
+        <button type="button" class="btn btn-dark btn-lg w-100 py-4 shadow-sm" data-bs-toggle="modal" data-bs-target="#returnCarModal">
+            <i class="fas fa-undo-alt me-3"></i> Επιστροφή Οχήματος
+        </button>
+    </div>
+</div>
 
-            <div class="col-md-5">
-                <div class="card shadow border-0 bg-dark text-white rounded-4 h-100">
-                    <div class="card-body text-center py-4 d-flex flex-column justify-content-center">
-                        <h5 class="text-uppercase text-secondary mb-3">Έλεγχος Κρατήσεων</h5>
-                        <input type="date" id="scheduleDate"
-                            class="form-control form-control-lg mb-4 text-center fw-bold shadow-none"
-                            style="cursor: pointer;">
-                        <button id="showScheduleBtn"
-                            class="btn btn-outline-light btn-lg w-100 fw-bold rounded-pill shadow-sm"
-                            data-bs-toggle="collapse" data-bs-target="#scheduleCollapse">Άνοιγμα Προγράμματος</button>
-                    </div>
+<!-- Schedule & Secondary Actions Row -->
+<div class="row g-3 mb-4">
+   <div class="col-12 col-lg-6">
+    <div class="card shadow border-0 bg-dark text-white h-100 rounded-4">
+        <div class="card-body py-3 px-4">
+            <div class="d-flex align-items-center gap-3">
+                <i class="fas fa-calendar-alt text-white-50 flex-shrink-0"></i>
+                <div class="flex-grow-1">
+                    <label class="text-white-50 text-uppercase fw-bold mb-1" style="font-size: 0.75rem; letter-spacing: 1px;">Πρόγραμμα Ημέρας</label>
+                    <input type="date" id="scheduleDate" class="form-control text-center fw-bold" style="cursor: pointer;">
                 </div>
+                <button id="showScheduleBtn" class="btn btn-light rounded-pill px-3 shadow-sm fw-bold flex-shrink-0" data-bs-toggle="collapse" data-bs-target="#scheduleCollapse" style="white-space: nowrap;">
+                    <i class="fas fa-search me-1"></i> Προβολή
+                </button>
             </div>
         </div>
+    </div>
+</div>
+    <div class="col-12 col-lg-6">
+        <div class="row g-3 h-100">
+            <div class="col-4">
+                <button type="button" class="btn btn-dark w-100 h-100 py-4 shadow-sm d-flex flex-column align-items-center justify-content-center" data-bs-toggle="modal" data-bs-target="#searchContractModal">
+                    <i class="fas fa-search fa-lg mb-2"></i>
+                    <span class="fw-bold">Αναζήτηση</span>
+                </button>
+            </div>
+            <div class="col-4">
+                <button type="button" class="btn btn-dark w-100 h-100 py-4 shadow-sm d-flex flex-column align-items-center justify-content-center" id="available_cars_btn">
+                    <i class="fas fa-car fa-lg mb-2"></i>
+                    <span class="fw-bold">Στόλος</span>
+                </button>
+            </div>
+            <div class="col-4">
+                <button type="button" class="btn btn-dark w-100 h-100 py-4 shadow-sm d-flex flex-column align-items-center justify-content-center" data-bs-toggle="modal" data-bs-target="#damageModal">
+                    <i class="fas fa-exclamation-triangle fa-lg mb-2"></i>
+                    <span class="fw-bold">Ζημιά</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>       </div>
 
         <div class="collapse" id="scheduleCollapse">
             <div class="card card-body shadow-sm mb-5 border-0 rounded-4">
@@ -77,6 +104,7 @@
         </div>
     </div>
 
+    <!-- Modal Συμβολαίου -->
     <div class="modal fade" id="contractModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1"
         aria-hidden="true">
         <div class="modal-dialog modal-xl">
@@ -291,6 +319,7 @@
         </div>
     </div>
 
+    <!-- Modal Επιστροφής -->
     <div class="modal fade" id="returnCarModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1"
         aria-hidden="true">
         <div class="modal-dialog">
@@ -362,6 +391,7 @@
             </div>
         </div>
     </div>
+
     <!-- Modal Διαχείρισης Στόλου -->
     <div class="modal fade" id="fleetModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg">
@@ -379,7 +409,6 @@
                                     <th>Μάρκα & Μοντέλο</th>
                                     <th>Πινακίδα</th>
                                     <th>Κατάσταση</th>
-                                    <th class="text-end">Ενέργειες</th>
                                 </tr>
                             </thead>
                             <tbody id="fleetTableBody">
@@ -391,6 +420,7 @@
             </div>
         </div>
     </div>
+
     <!-- Modal Δήλωσης Ζημιάς -->
     <div class="modal fade" id="damageModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
@@ -417,6 +447,7 @@
             </div>
         </div>
     </div>
+
     <!-- Modal Αναζήτησης Ιστορικού / Συμβολαίου -->
     <div class="modal fade" id="searchContractModal" tabindex="-1">
         <div class="modal-dialog">
