@@ -53,23 +53,39 @@ $user = rentacar_current_user();
         </div>
 
         <!-- Cars Table -->
-        <div class="card">
-            <div class="card-header bg-white border-0 pt-3">
+<div class="card">
+    <div class="card-header bg-white border-0 pt-3">
+        <div class="row align-items-center">
+            <div class="col-md-6">
                 <h5 class="fw-bold mb-0">
                     <i class="fas fa-car me-2 text-muted"></i>Οχήματα για Πλύσιμο
                     <span class="badge bg-warning text-dark ms-2" id="carsCount">0</span>
                 </h5>
             </div>
+            <div class="col-md-3 ms-auto">
+                <select id="locationFilter" class="form-select" onchange="loadCars()">
+                    <option value="">Όλες οι τοποθεσίες</option>
+                    <option value="Ηράκλειο">Ηράκλειο</option>
+                    <option value="Αεροδρόμιο">Αεροδρόμιο</option>
+                    <option value="Χερσόνησος">Χερσόνησος</option>
+                    <option value="Άγιος Νικόλαος">Άγιος Νικόλαος</option>
+                    <option value="Ρέθυμνο">Ρέθυμνο</option>
+                    <option value="Χανιά">Χανιά</option>
+                </select>
+            </div>
+        </div>
+    </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
-                            <tr>
-                                <th class="ps-4">Μοντέλο</th>
-                                <th>Πινακίδα</th>
-                                <th class="text-end pe-4">Ενέργεια</th>
-                            </tr>
-                        </thead>
+    <tr>
+        <th class="ps-4">Μοντέλο</th>
+        <th>Πινακίδα</th>
+        <th>Τοποθεσία</th>
+        <th class="text-end pe-4">Ενέργεια</th>
+    </tr>
+</thead>
                         <tbody id="carsTableBody">
                             <tr>
                                 <td colspan="3" class="text-center py-4 text-muted">

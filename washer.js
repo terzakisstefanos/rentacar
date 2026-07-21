@@ -63,14 +63,21 @@ for (let i = 0; i < Math.min(files.length, 1); i++) {
 });
 
 function loadCars() {
+    const locationFilter = document.getElementById('locationFilter')?.value || '';
+    
     fetch('api/get_cars.php')
         .then(res => res.json())
         .then(data => {
             const tbody = document.getElementById('carsTableBody');
             
             if (data.status === 'success') {
-                // Show only dirty cars
-                const dirtyCars = data.data.filter(car => car.status === 'Βρώμικο');
+                // Filter dirty cars
+                let dirtyCars = data.data.filter(car => car.status === 'Βρώμικο');
+                
+                // Filter by location if selected
+                if (locationFilter) {
+                    dirtyCars = dirtyCars.filter(car => car.location === locationFilter);
+                }
                 
                 document.getElementById('carsCount').textContent = dirtyCars.length;
                 
@@ -79,6 +86,7 @@ function loadCars() {
                         <tr>
                             <td class="ps-4 fw-bold">${car.brand} ${car.model}</td>
                             <td><span class="badge bg-secondary fs-6">${car.plate_number}</span></td>
+                            <td>${car.location || 'Ηράκλειο'}</td>
                             <td class="text-end pe-4">
                                 <button class="btn btn-success btn-sm px-3" onclick="markAsClean('${car.plate_number}')">
                                     <i class="fas fa-check me-1"></i>Καθαρό
@@ -87,23 +95,18 @@ function loadCars() {
                         </tr>
                     `).join('');
                 } else {
-                    tbody.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-success fw-bold">Όλα τα οχήματα είναι καθαρά!</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="4" class="text-center py-4 text-success fw-bold">Όλα τα οχήματα είναι καθαρά!</td></tr>';
                 }
             }
-        })
-        .catch(err => {
-            document.getElementById('carsTableBody').innerHTML = 
-                '<tr><td colspan="3" class="text-center py-4 text-danger">Σφάλμα φόρτωσης.</td></tr>';
         });
 }
-
 function markAsClean(plate) {
     if (!confirm('Επιβεβαίωση: Το όχημα είναι καθαρό;')) return;
     
     fetch('api/update_car_status.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plate, status: 'Διαθέσιμο' })
+        body: JSON.stringify({ plate: plate, status: 'Διαθέσιμο' })
     })
     .then(res => res.json())
     .then(data => {
@@ -112,6 +115,9 @@ function markAsClean(plate) {
         } else {
             alert('Σφάλμα: ' + data.message);
         }
+    })
+    .catch(err => {
+        alert('Σφάλμα δικτύου.');
     });
 }
 

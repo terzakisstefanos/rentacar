@@ -392,35 +392,55 @@
         </div>
     </div>
 
-    <!-- Modal Διαχείρισης Στόλου -->
-    <div class="modal fade" id="fleetModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-lg">
-            <div class="modal-content">
-                <div class="modal-header bg-dark text-white">
-                    <h5 class="modal-title">Διαχείριση Στόλου</h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
-                        aria-label="Close"></button>
-                </div>
-                <div class="modal-body p-4 bg-light">
-                    <div class="table-responsive">
-                        <table class="table table-striped table-hover align-middle shadow-sm bg-white rounded">
-                            <thead class="table-dark">
-                                <tr>
-                                    <th>Μάρκα & Μοντέλο</th>
-                                    <th>Πινακίδα</th>
-                                    <th>Κατάσταση</th>
-                                </tr>
-                            </thead>
-                            <tbody id="fleetTableBody">
-                                <!-- Εδώ η JavaScript θα βάλει τα αυτοκίνητα -->
-                            </tbody>
-                        </table>
+  <!-- Modal Διαχείρισης Στόλου -->
+<div class="modal fade" id="fleetModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title">Διαχείριση Στόλου</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="row g-2 mb-3">
+                    <div class="col-6 col-md-3">
+                        <select id="salesFleetLocationFilter" class="form-select" onchange="loadSalesFleet()">
+                            <option value="">Όλες οι τοποθεσίες</option>
+                            <option value="Ηράκλειο">Ηράκλειο</option>
+                            <option value="Αεροδρόμιο">Αεροδρόμιο</option>
+                            <option value="Χερσόνησος">Χερσόνησος</option>
+                            <option value="Άγιος Νικόλαος">Άγιος Νικόλαος</option>
+                            <option value="Ρέθυμνο">Ρέθυμνο</option>
+                            <option value="Χανιά">Χανιά</option>
+                        </select>
                     </div>
+                    <div class="col-6 col-md-5">
+                        <input type="text" id="salesFleetSearchInput" class="form-control" placeholder="Αναζήτηση..." oninput="loadSalesFleet()">
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <button class="btn btn-dark w-100 btn-sm" onclick="loadSalesFleet()">
+                            <i class="fas fa-sync-alt me-1"></i>Ανανέωση
+                        </button>
+                    </div>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover align-middle shadow-sm bg-white rounded">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Μάρκα & Μοντέλο</th>
+                                <th>Πινακίδα</th>
+                                <th>Τοποθεσία</th>
+                                <th>Κατάσταση</th>
+                            </tr>
+                        </thead>
+                        <tbody id="fleetTableBody">
+                            <tr><td colspan="4" class="text-center py-4 text-muted">Φόρτωση...</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
     </div>
-
+</div>
     <!-- Modal Δήλωσης Ζημιάς -->
     <div class="modal fade" id="damageModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">

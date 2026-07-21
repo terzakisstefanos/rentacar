@@ -113,64 +113,44 @@ $user = rentacar_current_user();
                             return;
                         }
                         
-                        container.innerHTML = '';
-                        
-                        mechanicCars.forEach(car => {
-                            fetch('api/get_damage_history.php?plate=' + encodeURIComponent(car.plate_number), { credentials: 'same-origin' })
-                                .then(res => res.json())
-                                .then(damageData => {
-                                    let notes = 'Δεν υπάρχει καταγεγραμμένη περιγραφή ζημιάς.';
-                                    
-                                    if (damageData.status === 'success' && damageData.data.length > 0) {
-                                        notes = damageData.data[0].description;
-                                    }
-                                    
-                                    const cardDiv = document.createElement('div');
-                                    cardDiv.className = 'col-12 col-md-6 col-lg-4 mb-3';
-                                    cardDiv.innerHTML = `
-                                        <div class="card h-100">
-                                            <div class="card-body">
-                                                <div class="d-flex justify-content-between align-items-start mb-3">
-                                                    <div>
-                                                        <h6 class="fw-bold mb-1">${car.brand} ${car.model}</h6>
-                                                        <span class="badge bg-secondary">${car.plate_number}</span>
-                                                    </div>
-                                                    <span class="badge bg-danger">${car.status}</span>
+                        container.innerHTML = mechanicCars.map(car => {
+                            const notes = car.damage_description || 'Δεν υπάρχει καταγεγραμμένη περιγραφή.';
+                            return `
+                                <div class="col-12 col-md-6 col-lg-4 mb-3">
+                                    <div class="card h-100">
+                                        <div class="card-body">
+                                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                                <div>
+                                                    <h6 class="fw-bold mb-1">${car.brand} ${car.model}</h6>
+                                                    <span class="badge bg-secondary">${car.plate_number}</span>
                                                 </div>
-                                                
-                                                <div class="bg-light p-2 rounded mb-3" style="font-size: 0.85rem;">
-                                                    <small class="text-muted">Περιγραφή:</small><br>
-                                                    ${notes.substring(0, 100)}${notes.length > 100 ? '...' : ''}
-                                                </div>
-                                                
-                                                <div class="d-grid gap-2">
-                                                    <button class="btn btn-warning btn-sm text-dark fw-bold" 
-                                                        onclick="updateStatusCar('${car.plate_number}', 'Βρώμικο')">
-                                                        <i class="fas fa-check me-1"></i>Επισκευάστηκε - Για Πλύσιμο
-                                                    </button>
-                                                    <button class="btn btn-success btn-sm fw-bold" 
-                                                        onclick="updateStatusCar('${car.plate_number}', 'Διαθέσιμο')">
-                                                        <i class="fas fa-check-circle me-1"></i>Επισκευάστηκε & Καθαρό
-                                                    </button>
-                                                    <button class="btn btn-outline-dark btn-sm" 
-                                                        onclick="openDetails('${car.plate_number}', '${car.brand} ${car.model}')">
-                                                        <i class="fas fa-info-circle me-1"></i>Λεπτομέρειες
-                                                    </button>
-                                                </div>
+                                                <span class="badge bg-danger">${car.status}</span>
+                                            </div>
+                                            <div class="bg-light p-2 rounded mb-3" style="font-size: 0.85rem;">
+                                                <small class="text-muted">Περιγραφή:</small><br>
+                                                ${notes.substring(0, 100)}${notes.length > 100 ? '...' : ''}
+                                            </div>
+                                            <div class="d-grid gap-2">
+                                                <button class="btn btn-warning btn-sm text-dark fw-bold" onclick="updateStatusCar('${car.plate_number}', 'Βρώμικο')">
+                                                    <i class="fas fa-check me-1"></i>Επισκευάστηκε - Για Πλύσιμο
+                                                </button>
+                                                <button class="btn btn-success btn-sm fw-bold" onclick="updateStatusCar('${car.plate_number}', 'Διαθέσιμο')">
+                                                    <i class="fas fa-check-circle me-1"></i>Επισκευάστηκε & Καθαρό
+                                                </button>
+                                                <button class="btn btn-outline-dark btn-sm" onclick="openDetails('${car.plate_number}', '${car.brand} ${car.model}')">
+                                                    <i class="fas fa-info-circle me-1"></i>Λεπτομέρειες
+                                                </button>
                                             </div>
                                         </div>
-                                    `;
-                                    container.appendChild(cardDiv);
-                                })
-                                .catch(err => {
-                                    console.error('Error loading damage history:', err);
-                                });
-                        });
+                                    </div>
+                                </div>
+                            `;
+                        }).join('');
                     }
                 })
                 .catch(err => {
-                    console.error('Error loading cars:', err);
-                    document.getElementById('carsContainer').innerHTML = '<div class="col-12 text-center py-5 text-danger">Σφάλμα φόρτωσης οχημάτων.</div>';
+                    document.getElementById('carsContainer').innerHTML = 
+                        '<div class="col-12 text-center py-5 text-danger">Σφάλμα φόρτωσης.</div>';
                 });
         }
         
@@ -192,7 +172,7 @@ $user = rentacar_current_user();
                 }
             })
             .catch(err => {
-                alert('Σφάλμα σύνδεσης με τον server.');
+                alert('Σφάλμα δικτύου.');
             });
         }
         
@@ -205,16 +185,14 @@ $user = rentacar_current_user();
                 .then(res => res.json())
                 .then(data => {
                     if (data.status === 'success' && data.data.length > 0) {
-                        const damage = data.data[0];
-                        document.getElementById('carNotes').textContent = damage.description;
+                        document.getElementById('carNotes').textContent = data.data[0].description;
                         
                         const photosDiv = document.getElementById('carPhotos');
                         photosDiv.innerHTML = '';
                         
-                        if (damage.photos) {
+                        if (data.data[0].photos) {
                             try {
-                                const photos = JSON.parse(damage.photos);
-                                photos.forEach(photo => {
+                                JSON.parse(data.data[0].photos).forEach(photo => {
                                     photosDiv.innerHTML += `
                                         <div class="col-6 col-md-4">
                                             <img src="${photo}" class="img-fluid rounded" style="cursor:pointer; max-height: 200px; width: 100%; object-fit: cover;" onclick="window.open('${photo}', '_blank')">
@@ -222,10 +200,10 @@ $user = rentacar_current_user();
                                     `;
                                 });
                             } catch(e) {
-                                photosDiv.innerHTML = '<p class="text-muted">Δεν υπάρχουν διαθέσιμες φωτογραφίες.</p>';
+                                photosDiv.innerHTML = '<p class="text-muted">Δεν υπάρχουν φωτογραφίες.</p>';
                             }
                         } else {
-                            photosDiv.innerHTML = '<p class="text-muted">Δεν υπάρχουν φωτογραφίες για αυτή τη ζημιά.</p>';
+                            photosDiv.innerHTML = '<p class="text-muted">Δεν υπάρχουν φωτογραφίες.</p>';
                         }
                     } else {
                         document.getElementById('carNotes').textContent = 'Δεν υπάρχει καταγεγραμμένη περιγραφή.';
@@ -233,9 +211,6 @@ $user = rentacar_current_user();
                     }
                     
                     new bootstrap.Modal(document.getElementById('actionModal')).show();
-                })
-                .catch(err => {
-                    alert('Σφάλμα φόρτωσης λεπτομερειών ζημιάς.');
                 });
         }
         
